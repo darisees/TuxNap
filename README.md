@@ -70,11 +70,13 @@ a similar computer. This is one laptop, and frame rates were not measured.
 
 ## Tested so far
 
+All on one laptop with Windows 11, Ubuntu, and 12 containers.
+
 | | |
 |---|---|
-| Full nap and wake with 12 containers | one laptop, Windows 11, Ubuntu, with a stand-in program instead of a real game |
-| Open WSL session keeps WSL on | same laptop, in simulation |
-| Real games, VS Code, Epic Games | not yet |
+| Nap and wake with a real game | Magic Chess: Go Go |
+| Open WSL session keeps WSL on | in simulation |
+| VS Code, Epic Games, other anti-cheats | not yet |
 
 ## Alternatives
 
