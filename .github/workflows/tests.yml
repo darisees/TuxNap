@@ -16,3 +16,6 @@ jobs:
       - name: Run the tests on Windows PowerShell 5.1
         shell: powershell
         run: .\tests\run-tests.ps1
+      - name: Install, update, and uninstall on a clean Windows
+        shell: powershell
+        run: .\tests\test-install.ps1
