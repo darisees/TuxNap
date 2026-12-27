@@ -16,7 +16,7 @@ function Equal($Expected, $Actual) {
 
 # The fake keeps the state of WSL and records every command.
 function Reset-FakeWsl {
-    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0 }
+    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0; installed = $true; notices = @() }
 }
 & $module {
     function script:Invoke-Wsl([string[]] $Arguments) {
@@ -32,6 +32,8 @@ function Reset-FakeWsl {
         [pscustomobject]@{ code = $code; lines = @($lines) }
     }
     function script:Get-WslConnection { $global:Fake.connected }
+    function script:Test-WslInstalled { $global:Fake.installed }
+    function script:Send-TuxNapNotice([string] $Title, [string] $Text) { $global:Fake.notices += "$Title. $Text" }
     function script:Start-Sleep { }
     function script:Write-Host { }
 }
@@ -139,6 +141,19 @@ Test 'containers that do not start are tried again later' {
     $global:Fake.startCode = 1; $w = New-Watcher; Step-Watcher $w $game (Active) $t
     Step-Watcher $w $null (Active) $t.AddMinutes(6); Equal 'True' $w.napping
     $global:Fake.startCode = 0; Step-Watcher $w $null (Active) $t.AddMinutes(12); Equal 'False' $w.napping
+}
+
+Test 'a computer without WSL never calls wsl.exe' {
+    $global:Fake.installed = $false
+    Step-Watcher (New-Watcher) $game (Active) $t; Equal 0 $global:Fake.calls.Count
+}
+Test 'every situation gives one notification, not one per check' {
+    $w = New-Watcher; $c = Get-TuxNapConfig
+    0..5 | ForEach-Object { Step-Watcher $w $game $c $t.AddMinutes($_) }
+    Equal 1 $global:Fake.notices.Count; Equal 0 (Called '--shutdown')
+}
+Test 'a name with special characters is safe in a notification' {
+    Equal 'Tom & <Jerry>' ([xml](ConvertTo-ToastXml 'Tom & <Jerry>' 'x')).toast.visual.binding.text[0]
 }
 
 Remove-Item $env:TUXNAP_HOME -Recurse -Force -ErrorAction SilentlyContinue

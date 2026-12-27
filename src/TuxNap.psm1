@@ -63,6 +63,31 @@ function Write-TuxNapLog([string] $Message) {
     Add-Content -LiteralPath $path -Value $line -Encoding UTF8
 }
 
+# A Windows notification next to the log line. Notifications are a courtesy: if Windows refuses
+# one, for example because of Do Not Disturb, the log still has it.
+function Send-TuxNapNotice([string] $Title, [string] $Text) {
+    Write-TuxNapLog "$Title. $Text"
+    try {
+        # The installer registers the name TuxNap. Without it, the notification comes from PowerShell.
+        $id = 'TuxNap'
+        if (-not (Test-Path "HKCU:\Software\Classes\AppUserModelId\$id")) {
+            $id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+        }
+        [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+        [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+        $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+        $xml.LoadXml((ConvertTo-ToastXml $Title $Text))
+        $toast = New-Object Windows.UI.Notifications.ToastNotification $xml
+        [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($toast)
+    }
+    catch { Write-TuxNapLog "Notification not shown: $($_.Exception.Message)" }
+}
+
+function ConvertTo-ToastXml([string] $Title, [string] $Text) {
+    $t = [Security.SecurityElement]::Escape($Title); $b = [Security.SecurityElement]::Escape($Text)
+    "<toast><visual><binding template='ToastGeneric'><text>$t</text><text>$b</text></binding></visual><audio silent='true'/></toast>"
+}
+
 # --- Finding games and apps ---------------------------------------------------------------
 
 function Get-SteamFolder {
@@ -155,7 +180,11 @@ function Invoke-Wsl([string[]] $Arguments) {
     [pscustomobject]@{ code = $LASTEXITCODE; lines = @($output | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) }
 }
 
-function Test-WslInstalled { [bool](Get-Command wsl.exe -ErrorAction SilentlyContinue) }
+# Looks for a distro in the registry. Asking wsl.exe is no option, because Windows has a wsl.exe
+# even without WSL, and that one can wait for a key press to start an installation.
+function Test-WslInstalled {
+    [bool](Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue)
+}
 
 function Get-RunningDistro {
     $r = Invoke-Wsl @('--list', '--running', '--quiet')
@@ -203,6 +232,7 @@ function Clear-NapState { Remove-Item -LiteralPath (Join-Path (Get-TuxNapHome) '
 
 # Decides what to do before anything is stopped: 'nap', 'busy', 'unsupported', or 'off'.
 function Get-NapPlan {
+    if (-not (Test-WslInstalled)) { return [pscustomobject]@{ action = 'off'; reason = 'WSL is not installed'; distros = @() } }
     $distros = @(Get-RunningDistro)
     if (-not $distros) { return [pscustomobject]@{ action = 'off'; reason = 'WSL is not running'; distros = @() } }
     if ($distros -match '^docker-desktop') {
@@ -224,7 +254,7 @@ function Start-Nap($Plan, [string] $Because) {
         if (-not $d.containers) { continue }
         $r = Invoke-Wsl (@('-d', $d.name, '--exec', 'docker', 'stop') + $d.containers)
         if ($r.code -ne 0) {
-            Write-TuxNapLog "Containers in $($d.name) did not stop cleanly, so WSL stays on"
+            Send-TuxNapNotice 'WSL stays on' "The containers in $($d.name) did not stop cleanly."
             Stop-Nap | Out-Null
             return $false
         }
@@ -232,12 +262,12 @@ function Start-Nap($Plan, [string] $Because) {
     # Someone may have opened a terminal while the containers were stopping.
     $connected = @(Get-WslConnection)
     if ($connected) {
-        Write-TuxNapLog "WSL is now in use by: $($connected -join ', '), so it stays on"
+        Send-TuxNapNotice 'WSL stays on' "It is now in use by: $($connected -join ', ')."
         Stop-Nap | Out-Null
         return $false
     }
     if ((Invoke-Wsl @('--shutdown')).code -eq 0) { return $true }
-    Write-TuxNapLog 'WSL did not shut down, so its containers are started again'
+    Send-TuxNapNotice 'WSL stays on' 'It did not shut down, so its containers are started again.'
     Stop-Nap | Out-Null
     $false
 }
@@ -283,15 +313,18 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
         $Watcher.handled = $situation
 
         if ($plan.action -ne 'nap') {
-            if (-not $repeated) { Write-TuxNapLog "$($Trigger.name) is running. Nothing was stopped: $($plan.reason)" }
+            if ($repeated) { return }
+            # WSL that is off anyway is not worth a notification.
+            if ($plan.action -eq 'off') { Write-TuxNapLog "$($Trigger.name) is running. Nothing to stop: $($plan.reason)" }
+            else { Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($plan.reason)." }
             return
         }
         if ($Config.mode -ne 'active') {
-            if (-not $repeated) { Write-TuxNapLog "[simulation] $($Trigger.name) is running. WSL ($($plan.distros -join ', ')) would nap now" }
+            if (-not $repeated) { Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped." }
             return
         }
         Write-TuxNapLog "$($Trigger.name) is running. WSL takes a nap"
-        if (Start-Nap $plan $Trigger.name) { $Watcher.napping = $true; Write-TuxNapLog 'WSL is asleep' }
+        if (Start-Nap $plan $Trigger.name) { $Watcher.napping = $true; Send-TuxNapNotice 'WSL is napping' "$($Trigger.name) has its memory now. WSL wakes up $($Config.wakeAfterMinutes) minutes after you close it." }
         else { $Watcher.handled = 'failed' }
         return
     }
@@ -299,8 +332,8 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
     if ($Watcher.napping) {
         if (($Now - $Watcher.lastSeen).TotalMinutes -lt $Config.wakeAfterMinutes) { return }
         Write-TuxNapLog 'Nothing heavy is running. WSL wakes up'
-        if (Stop-Nap) { $Watcher.napping = $false; $Watcher.handled = $null; Write-TuxNapLog 'WSL and its containers are back' }
-        else { $Watcher.lastSeen = $Now; Write-TuxNapLog 'WSL did not wake up completely, trying again later' }
+        if (Stop-Nap) { $Watcher.napping = $false; $Watcher.handled = $null; Send-TuxNapNotice 'WSL is awake' 'Everything that was running before is starting again.' }
+        else { $Watcher.lastSeen = $Now; Send-TuxNapNotice 'WSL did not wake up completely' "TuxNap tries again in $($Config.wakeAfterMinutes) minutes." }
     }
     elseif ($Watcher.handled -and ($Now - $Watcher.lastSeen).TotalMinutes -ge $Config.wakeAfterMinutes) {
         if ($Config.mode -ne 'active' -and $Watcher.handled -match '\|nap\|') { Write-TuxNapLog '[simulation] WSL would wake up now' }
@@ -316,12 +349,15 @@ function Start-Watcher {
         $catalog = Get-TuxNapCatalog
         $watcher = New-Watcher
         $scanned = [datetime]::MinValue
+        $known = ''
         Write-TuxNapLog "TuxNap started in $((Get-TuxNapConfig).mode) mode"
         while ($true) {
             try {
                 # Read again every time, so changes made with the commands work without a restart.
                 $config = Get-TuxNapConfig
-                if (((Get-Date) - $scanned).TotalHours -ge 6) {
+                $wanted = $config.gameFolders -join '|'
+                if (((Get-Date) - $scanned).TotalHours -ge 6 -or $wanted -ne $known) {
+                    $known = $wanted
                     $folders = @(Get-GameFolder $config); $files = @(Get-GameFileName $folders); $scanned = Get-Date
                 }
                 $trigger = Find-Trigger (Get-ProcessList) $folders $files $config $catalog

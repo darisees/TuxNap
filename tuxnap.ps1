@@ -12,7 +12,9 @@ Your WSL naps while you game, and wakes up when you're done.
   tuxnap enable           really stop and start WSL
   tuxnap status           show the mode, and whether WSL is napping
   tuxnap wake             wake WSL now
-  tuxnap run              watch for games and heavy apps
+  tuxnap log              show the last things TuxNap did
+  tuxnap run              watch for games and heavy apps (the installed task does this)
+  tuxnap uninstall        remove TuxNap from this computer
 #>
 param([Parameter(Position = 0)] [string] $Command = 'help', [Parameter(Position = 1, ValueFromRemainingArguments)] [string[]] $Rest)
 
@@ -82,7 +84,7 @@ switch ($Command.ToLowerInvariant()) {
         $config = Get-TuxNapConfig
         $config.gameFolders = @(@($config.gameFolders) + $folder | Sort-Object -Unique)
         Save-TuxNapConfig $config
-        Write-Host "Added folder $folder. A running TuxNap uses it after its next start."
+        Write-Host "Added folder $folder."
     }
     'remove' {
         if (-not $value) { throw 'Give the name of an app or a folder. "tuxnap list" shows them.' }
@@ -115,6 +117,14 @@ switch ($Command.ToLowerInvariant()) {
     'wake' {
         if (-not (Get-NapState)) { Write-Host 'WSL is not napping'; break }
         if (Stop-Nap) { Write-Host 'WSL and its containers are back' } else { throw 'WSL did not wake up completely. Run "tuxnap wake" again.' }
+    }
+    'log' {
+        $log = Join-Path (Get-TuxNapHome) 'tuxnap.log'
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 -Encoding UTF8 } else { Write-Host 'Nothing yet' }
+    }
+    'uninstall' {
+        $script = Join-Path $PSScriptRoot 'uninstall.ps1'
+        & $script
     }
     'run' { Start-Watcher }
     default { Get-Help $PSCommandPath | Out-String | Write-Host }
