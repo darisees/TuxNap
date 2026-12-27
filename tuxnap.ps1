@@ -1,0 +1,121 @@
+<#
+.SYNOPSIS
+Your WSL naps while you game, and wakes up when you're done.
+
+  tuxnap check            show memory, WSL, and Docker on this computer
+  tuxnap scan             find installed heavy apps and choose which ones count
+  tuxnap add [name]       choose a running program, or give its file name (blender.exe)
+  tuxnap add-folder PATH  treat every program in a folder as a game
+  tuxnap remove NAME      stop reacting to an app or a folder
+  tuxnap list             show everything TuxNap reacts to
+  tuxnap simulate         only report what would happen (default)
+  tuxnap enable           really stop and start WSL
+  tuxnap status           show the mode, and whether WSL is napping
+  tuxnap wake             wake WSL now
+  tuxnap run              watch for games and heavy apps
+#>
+param([Parameter(Position = 0)] [string] $Command = 'help', [Parameter(Position = 1, ValueFromRemainingArguments)] [string[]] $Rest)
+
+$ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'src\TuxNap.psm1') -Force -DisableNameChecking
+$value = ($Rest -join ' ').Trim()
+trap { Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
+
+# Returns the chosen items. Enter chooses nothing, so nothing is added by accident.
+function Read-Choice([object[]] $Items, [string] $Question) {
+    for ($i = 0; $i -lt $Items.Count; $i++) { Write-Host ('  {0,2}. {1}' -f ($i + 1), $Items[$i].label) }
+    $answer = Read-Host "$Question (numbers separated by commas, Enter for none)"
+    foreach ($n in $answer -split '[,\s]+') {
+        $number = 0
+        if ([int]::TryParse($n, [ref] $number) -and $number -ge 1 -and $number -le $Items.Count) { $Items[$number - 1] }
+    }
+}
+
+function Add-App($Config, [string] $Name, [string[]] $Processes) {
+    $Config.apps = @($Config.apps | Where-Object { $_.name -ne $Name }) + [pscustomobject]@{ name = $Name; processes = @($Processes) }
+    Save-TuxNapConfig $Config
+    Write-Host "Added $Name ($($Processes -join ', '))"
+}
+
+switch ($Command.ToLowerInvariant()) {
+    'check' {
+        $c = Get-ComputerCheck
+        $wsl = 'not installed'
+        if ($c.wslInstalled) { $wsl = if ($c.runningDistros) { "running: $($c.runningDistros -join ', ')" } else { 'installed, not running' } }
+        $limit = if ($c.wslLimit) { $c.wslLimit } else { 'not set in .wslconfig' }
+        Write-Host "Memory        $($c.totalGB) GB total, $($c.freeGB) GB free"
+        Write-Host "WSL           $wsl"
+        Write-Host "WSL memory    $($c.wslGB) GB in use, limit $limit"
+        Write-Host "Docker        $($c.docker)"
+        Write-Host "Game folders  $((Get-GameFolder (Get-TuxNapConfig)) -join ', ')"
+    }
+    'scan' {
+        $config = Get-TuxNapConfig
+        $found = @(Find-HeavyApp (Get-InstalledName) (Get-TuxNapCatalog) | Where-Object { $config.apps.name -notcontains $_.name })
+        if (-not $found) { Write-Host 'No new heavy apps from the known list. Use "tuxnap add" for anything that is missing.'; break }
+        Write-Host 'Installed apps that are known to be heavy:'
+        $items = @($found | ForEach-Object { [pscustomobject]@{ label = $_.name; app = $_ } })
+        Write-Host 'Do not choose an app that you use together with WSL, because WSL would stop while it is open.'
+        foreach ($choice in @(Read-Choice $items 'Which ones should make WSL nap?')) { Add-App $config $choice.app.name $choice.app.processes }
+    }
+    'add' {
+        $config = Get-TuxNapConfig
+        if ($value) {
+            $file = if ($value -match '\.exe$') { $value } else { "$value.exe" }
+            Add-App $config ($file -replace '\.exe$') @($file)
+            break
+        }
+        # Only programs with a window, so the list stays short.
+        $items = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -notin 'explorer', 'ApplicationFrameHost', 'TextInputHost', 'SystemSettings' } | Group-Object ProcessName |
+            ForEach-Object {
+                $mb = [int](($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
+                [pscustomobject]@{ label = "$($_.Name) ($mb MB)"; name = $_.Name; mb = $mb }
+            } | Sort-Object mb -Descending)
+        if (-not $items) { Write-Host 'Open the app first, then run "tuxnap add" again.'; break }
+        foreach ($choice in @(Read-Choice $items 'Which ones should make WSL nap?')) { Add-App $config $choice.name @("$($choice.name).exe") }
+    }
+    'add-folder' {
+        if (-not $value -or -not (Test-Path -LiteralPath $value -PathType Container)) { throw "Folder not found: $value" }
+        $folder = (Resolve-Path -LiteralPath $value).Path.TrimEnd('\')
+        # A whole drive or the Windows folder would make almost every program count as a game.
+        if ($folder -match '^[A-Za-z]:$' -or "$folder\".StartsWith("$env:SystemRoot\", 'OrdinalIgnoreCase')) { throw "Choose a folder that only holds games, not $folder" }
+        $config = Get-TuxNapConfig
+        $config.gameFolders = @(@($config.gameFolders) + $folder | Sort-Object -Unique)
+        Save-TuxNapConfig $config
+        Write-Host "Added folder $folder. A running TuxNap uses it after its next start."
+    }
+    'remove' {
+        if (-not $value) { throw 'Give the name of an app or a folder. "tuxnap list" shows them.' }
+        $config = Get-TuxNapConfig
+        $before = $config.apps.Count + $config.gameFolders.Count
+        $config.apps = @($config.apps | Where-Object { $_.name -ne $value })
+        $config.gameFolders = @($config.gameFolders | Where-Object { $_ -ne $value.TrimEnd('\') })
+        if ($config.apps.Count + $config.gameFolders.Count -eq $before) { Write-Host "Not in the list: $value" }
+        else { Save-TuxNapConfig $config; Write-Host "Removed $value" }
+    }
+    'list' {
+        $config = Get-TuxNapConfig
+        Write-Host 'Game folders'; Get-GameFolder $config | ForEach-Object { Write-Host "  $_" }
+        Write-Host 'Games known by name'; (Get-TuxNapCatalog).games | ForEach-Object { Write-Host "  $($_.name)" }
+        Write-Host 'Heavy apps you chose'
+        if ($config.apps) { $config.apps | ForEach-Object { Write-Host "  $($_.name) ($($_.processes -join ', '))" } } else { Write-Host '  none' }
+    }
+    { $_ -in 'simulate', 'enable' } {
+        $config = Get-TuxNapConfig
+        $config.mode = if ($Command -eq 'enable') { 'active' } else { 'simulate' }
+        Save-TuxNapConfig $config
+        Write-Host "Mode: $($config.mode)"
+        if ($config.mode -eq 'active') { Write-Host 'WSL will now stop when a game or a chosen app starts. Unsaved work in WSL can be lost.' }
+    }
+    'status' {
+        $state = Get-NapState
+        Write-Host "Mode: $((Get-TuxNapConfig).mode)"
+        if ($state) { Write-Host "WSL has been napping since $($state.since), because of $($state.because)" } else { Write-Host 'WSL is not napping' }
+    }
+    'wake' {
+        if (-not (Get-NapState)) { Write-Host 'WSL is not napping'; break }
+        if (Stop-Nap) { Write-Host 'WSL and its containers are back' } else { throw 'WSL did not wake up completely. Run "tuxnap wake" again.' }
+    }
+    'run' { Start-Watcher }
+    default { Get-Help $PSCommandPath | Out-String | Write-Host }
+}
