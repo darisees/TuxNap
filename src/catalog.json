@@ -1,0 +1,33 @@
+{
+  "games": [
+    { "name": "Roblox", "processes": ["RobloxPlayerBeta.exe"] },
+    { "name": "Honkai: Star Rail", "processes": ["StarRail.exe"] },
+    { "name": "Genshin Impact", "processes": ["GenshinImpact.exe"] },
+    { "name": "VALORANT", "processes": ["VALORANT-Win64-Shipping.exe"] },
+    { "name": "League of Legends", "processes": ["League of Legends.exe"] }
+  ],
+  "apps": [
+    { "name": "Autodesk Fusion", "installed": "^Autodesk Fusion", "processes": ["Fusion360.exe"] },
+    { "name": "AutoCAD", "installed": "^(Autodesk )?AutoCAD( LT)? \\d{4}", "processes": ["acad.exe", "acadlt.exe"] },
+    { "name": "Autodesk Revit", "installed": "^(Autodesk )?Revit \\d{4}", "processes": ["Revit.exe"] },
+    { "name": "Autodesk Maya", "installed": "^Autodesk Maya \\d{4}", "processes": ["maya.exe"] },
+    { "name": "Autodesk 3ds Max", "installed": "^Autodesk 3ds Max \\d{4}", "processes": ["3dsmax.exe"] },
+    { "name": "SOLIDWORKS", "installed": "^SOLIDWORKS \\d{4}", "processes": ["SLDWORKS.exe"] },
+    { "name": "SketchUp", "installed": "^SketchUp", "processes": ["SketchUp.exe"] },
+    { "name": "Blender", "installed": "^Blender", "processes": ["blender.exe"] },
+    { "name": "Adobe Premiere Pro", "installed": "^Adobe Premiere Pro", "processes": ["Adobe Premiere Pro.exe"] },
+    { "name": "Adobe After Effects", "installed": "^Adobe After Effects", "processes": ["AfterFX.exe"] },
+    { "name": "Adobe Photoshop", "installed": "^Adobe Photoshop", "processes": ["Photoshop.exe"] },
+    { "name": "Adobe Illustrator", "installed": "^Adobe Illustrator", "processes": ["Illustrator.exe"] },
+    { "name": "DaVinci Resolve", "installed": "^DaVinci Resolve", "processes": ["Resolve.exe"] },
+    { "name": "CapCut", "installed": "^CapCut", "processes": ["CapCut.exe"] },
+    { "name": "Figma", "installed": "^Figma", "processes": ["Figma.exe"] },
+    { "name": "OBS Studio", "installed": "^OBS Studio", "processes": ["obs64.exe"] },
+    { "name": "MATLAB", "installed": "^MATLAB R\\d{4}", "processes": ["MATLAB.exe"] },
+    { "name": "AMD Vivado", "installed": "Vivado", "processes": ["vivado.exe"] },
+    { "name": "Microchip Studio", "installed": "^Microchip Studio", "processes": ["AtmelStudio.exe"] },
+    { "name": "Android Studio", "installed": "^Android Studio", "processes": ["studio64.exe"] },
+    { "name": "Unity Editor", "installed": "^Unity \\d", "processes": ["Unity.exe"] },
+    { "name": "Unreal Engine", "installed": "^Unreal Engine", "processes": ["UnrealEditor.exe"] }
+  ]
+}
