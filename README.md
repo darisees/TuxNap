@@ -2,7 +2,7 @@
 
 *Your WSL naps while you game, and wakes up when you're done.*
 
-> **In development.** There is no release or installer yet.
+> **Beta.** Tested on one laptop so far. Start with the simulation if you keep important work in WSL.
 
 WSL and Docker keep a part of your memory for as long as they run. TuxNap notices when a game or a
 heavy app starts, stops your containers cleanly, and shuts WSL down. A few minutes after you close
@@ -18,19 +18,28 @@ the game, WSL and the same containers are back.
 5. Five minutes after the last game or heavy app is closed, starts WSL and the containers that were
    running before. If WSL was already off, it stays off.
 
-A new installation only **simulates**: it writes down what it would do and stops nothing, until you
-run `enable`.
+A Windows notification tells you when WSL naps, wakes up, or stays on and why. In **simulation** mode,
+TuxNap only tells what it would do and stops nothing.
 
-## Try it from the source
+## Install
 
-Needs Windows 11 with WSL 2. Administrator rights are not needed.
+Needs Windows 11 and WSL 2. Administrator rights are not needed.
 
-```powershell
-git clone https://github.com/darisees/TuxNap.git
-cd TuxNap
-powershell -ExecutionPolicy Bypass -File .\tuxnap.ps1 check
-powershell -ExecutionPolicy Bypass -File .\tuxnap.ps1 run
-```
+1. Download `TuxNap.zip` from [Releases](https://github.com/darisees/TuxNap/releases) and unpack it.
+2. Open the folder, right-click an empty spot, and choose **Open in Terminal**.
+3. Run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
+   ```
+
+The installer shows what it found on your computer, lets you choose heavy apps, and asks whether to
+turn TuxNap on or only simulate. It downloads nothing, and you can read every script before you run
+it. TuxNap then starts by itself when you sign in. To update, run the installer of the new version.
+
+To remove everything, including the settings, run `tuxnap uninstall`.
+
+## Commands
 
 | Command | What it does |
 |---|---|
@@ -41,7 +50,8 @@ powershell -ExecutionPolicy Bypass -File .\tuxnap.ps1 run
 | `remove NAME`, `list` | Changes and shows what TuxNap reacts to |
 | `simulate`, `enable` | Only report, or really stop and start WSL |
 | `status`, `wake` | Shows the current state, or wakes WSL now |
-| `run` | Watches for games and heavy apps |
+| `log` | Shows the last things TuxNap did |
+| `uninstall` | Removes TuxNap |
 
 ## How much memory comes back
 
@@ -70,13 +80,16 @@ a similar computer. This is one laptop, and frame rates were not measured.
 
 ## Tested so far
 
-All on one laptop with Windows 11, Ubuntu, and 12 containers.
+On one laptop with Windows 11, Ubuntu, and 12 containers, unless noted.
 
 | | |
 |---|---|
 | Nap and wake with a real game | Magic Chess: Go Go |
 | Open WSL session keeps WSL on | in simulation |
+| Install, update, and uninstall | clean Windows on GitHub Actions |
 | VS Code, Epic Games, other anti-cheats | not yet |
+
+Want to help? The [test guide](docs/uji-coba.md) (in Indonesian) takes about 10 minutes and needs no WSL.
 
 ## Alternatives
 
