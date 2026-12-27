@@ -39,8 +39,8 @@ if ((Resolve-Path -LiteralPath $program).Path -ne $PSScriptRoot) {
     # Files from the internet carry a mark that can make Windows ask about every start.
     Get-ChildItem -LiteralPath $program -Recurse -File | Unblock-File
 }
-# One line, so "tuxnap uninstall" can delete this file while it runs.
-[IO.File]::WriteAllText((Join-Path $program 'tuxnap.cmd'), "@powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0tuxnap.ps1`" %* & exit /b`r`n")
+# "(goto)" lets cmd forget this file before PowerShell starts, so "tuxnap uninstall" can delete it.
+[IO.File]::WriteAllText((Join-Path $program 'tuxnap.cmd'), "@(goto) 2>nul & powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0tuxnap.ps1`" %*`r`n")
 Add-UserPath $program
 Register-TuxNapName
 Write-Host "Installed in $program"

@@ -34,3 +34,11 @@ Check 'no task is left' (-not (Get-ScheduledTask TuxNap -ErrorAction SilentlyCon
 Check 'no files are left' (-not (Test-Path $program) -and -not (Test-Path $data))
 Check 'no notification name is left' (-not (Test-Path 'HKCU:\Software\Classes\AppUserModelId\TuxNap'))
 Check 'PATH is the same as before' ((Get-UserPath) -eq (($pathBefore -split ';' | Where-Object { $_ }) -join ';'))
+
+# The same with a person at the keyboard: y is not a number, so it chooses no app, and then it turns TuxNap on.
+'y', 'y' | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root\install.ps1" | Out-Host
+$mode = (Get-Content "$data\config.json" -Raw | ConvertFrom-Json).mode
+Check 'the installer asks and turns TuxNap on' ($mode -eq 'active')
+Run "$program\uninstall.ps1" @('-KeepSettings')
+Check 'the settings can be kept' ((Test-Path "$data\config.json") -and -not (Test-Path $program))
+Remove-Item $data -Recurse -Force
