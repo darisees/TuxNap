@@ -135,7 +135,6 @@ Isi [form hasil tes](https://github.com/darisees/TuxNap/issues/new?template=test
 [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=Hasil%20tes%20TuxNap). Yang perlu dikirim:
 
 - laporan dari TuxNap. Klik **Salin laporan tes** di halaman pertama TuxNap, lalu paste dengan **Ctrl + V**
-
 - nama game dan sumbernya, misalnya Steam, Epic Games, atau Riot Games
 - apakah antivirus kamu menampilkan peringatan
 - kalau kamu mencoba bagian 2: apakah semua container nyala lagi

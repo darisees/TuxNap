@@ -48,7 +48,7 @@ function Show-Status {
     Write-Host "Mode: $mode ($meaning)"
     # The task can be missing when someone runs the script from the unpacked folder.
     if (-not (Test-WatcherRunning)) { Write-Host 'TuxNap is not watching for games right now. Start it with: tuxnap start' -ForegroundColor Yellow }
-    if ($state) { Write-Host "WSL has been napping since $($state.since), because of $($state.because)" } else { Write-Host 'WSL is not napping' }
+    if ($state) { Write-Host "WSL has been napping since $($state.since), $(if ($state.because -eq 'you') { 'because you asked for it' } else { "because of $($state.because)" })" } else { Write-Host 'WSL is not napping' }
 }
 
 # Returns the chosen items. Enter chooses nothing, so nothing is added by accident.
@@ -158,11 +158,10 @@ switch ($Command.ToLowerInvariant()) {
         if ($config.ignore) { Write-Host 'Ignored programs'; $config.ignore | ForEach-Object { Write-Host "  $_" } }
     }
     { $_ -in 'simulate', 'enable' } {
-        $config = Get-TuxNapConfig
-        $config.mode = if ($Command -eq 'enable') { 'active' } else { 'simulate' }
-        Save-TuxNapConfig $config
-        Write-Host "Mode: $($config.mode)"
-        if ($config.mode -eq 'active') { Write-Host 'WSL will now stop when a game or a chosen app starts. Unsaved work in WSL can be lost.' }
+        $mode = if ($Command -eq 'enable') { 'active' } else { 'simulate' }
+        Set-TuxNapSetting 'mode' $mode
+        Write-Host "Mode: $mode"
+        if ($mode -eq 'active') { Write-Host 'WSL will now stop when a game or a chosen app starts. Unsaved work in WSL can be lost.' }
     }
     'status' { Show-Status }
     'wake' {
@@ -178,9 +177,20 @@ switch ($Command.ToLowerInvariant()) {
     }
     'open' {
         Import-Module (Join-Path $PSScriptRoot 'src\Window.psm1') -Force -DisableNameChecking
-        Show-TuxNapWindow
+        # Started without a terminal, so a problem would otherwise not be seen by anyone.
+        try { Show-TuxNapWindow }
+        catch {
+            Add-Type -AssemblyName System.Windows.Forms
+            [void][Windows.Forms.MessageBox]::Show("The window could not be opened: $($_.Exception.Message)", 'TuxNap', 'OK', 'Error')
+            throw
+        }
     }
-    'stop' { if (Stop-Watcher) { Write-Host 'TuxNap stops. It starts again when you sign in, or with: tuxnap start' } else { Write-Host 'TuxNap is not running' } }
+    'stop' {
+        if (-not (Stop-Watcher)) { Write-Host 'TuxNap is not running'; break }
+        # It first finishes what it is doing.
+        for ($i = 0; $i -lt 30 -and (Test-WatcherRunning); $i++) { Start-Sleep -Milliseconds 500 }
+        Write-Host 'TuxNap stops. It starts again when you sign in, or with: tuxnap start'
+    }
     'start' {
         if (Test-WatcherRunning) { Write-Host 'TuxNap is already running'; break }
         Start-ScheduledTask -TaskName 'TuxNap'
@@ -200,7 +210,7 @@ switch ($Command.ToLowerInvariant()) {
     }
     'discord' {
         $config = Get-TuxNapConfig
-        if ($value -eq 'off') { $config.discord = ''; Save-TuxNapConfig $config; Write-Host 'Discord is off'; break }
+        if ($value -eq 'off') { Set-TuxNapSetting 'discord' ''; Write-Host 'Discord is off'; break }
         if ($value) { throw 'Type only "tuxnap discord". It asks for the address, so the address does not stay in the history of your terminal.' }
         Write-Host 'TuxNap can also send its notifications to a channel in Discord.'
         Write-Host 'Everyone in that channel can then see the names of your games and apps, and when you use them.'

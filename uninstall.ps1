@@ -16,6 +16,7 @@ Import-Module (Join-Path $PSScriptRoot 'src\TuxNap.psm1') -Force -DisableNameChe
 Stop-TuxNapTask $program
 Unregister-TuxNapTask
 # Nobody would wake WSL after this, so it happens now.
+$work = Enter-WslWork 90
 if (Get-NapState) {
     Write-Host 'WSL is napping, waking it up first'
     if (-not (Stop-Nap)) {
@@ -23,6 +24,7 @@ if (Get-NapState) {
         foreach ($d in (Get-NapState).distros) { if ($d.containers) { Write-Host "  $($d.name): docker start $($d.containers -join ' ')" } }
     }
 }
+Exit-WslWork $work
 Remove-UserPath $program
 Unregister-TuxNapName
 Remove-TuxNapShortcut

@@ -23,9 +23,34 @@ function Get-TuxNapHome {
     Join-Path $env:LOCALAPPDATA 'TuxNap'
 }
 
+# The watcher, the window, and the commands use the same files. While one of them replaces a file, it is missing for
+# a moment, and another one would read that as "no settings". So only one of them reads or writes at a time.
+function Enter-FileLock {
+    $mutex = New-Object Threading.Mutex($false, 'Local\TuxNapFiles')
+    try { if ($mutex.WaitOne(10000)) { return $mutex } }
+    catch { if ($_.Exception.GetBaseException() -is [Threading.AbandonedMutexException]) { return $mutex }; throw }
+    $mutex.Dispose(); throw 'The files of TuxNap are in use. Try it again'
+}
+function Exit-FileLock($Mutex) { $Mutex.ReleaseMutex(); $Mutex.Dispose() }
+
 function Read-JsonFile([string] $Path) {
-    if (-not (Test-Path -LiteralPath $Path)) { return $null }
-    Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $lock = Enter-FileLock
+    try { if ([IO.File]::Exists($Path)) { $text = [IO.File]::ReadAllText($Path) } else { return $null } }
+    finally { Exit-FileLock $lock }
+    # A power cut can also leave an empty file behind.
+    if (-not $text.Trim()) { throw [ArgumentException] 'The file is empty' }
+    ConvertFrom-Json $text
+}
+
+# For the files that TuxNap writes itself. A damaged one, for example after a power cut, is put aside, because
+# reading it again would fail forever. A file that is only in use by another program stays where it is.
+function Read-OwnFile([string] $Path, [string] $What) {
+    try { Read-JsonFile $Path }
+    catch {
+        if ($_.Exception.GetBaseException() -isnot [ArgumentException]) { throw }
+        Move-Item -LiteralPath $Path -Destination "$Path.broken" -Force
+        Write-TuxNapLog "The $What damaged and is now in $Path.broken"
+    }
 }
 
 function Write-JsonFile([string] $Path, $Value) {
@@ -33,15 +58,19 @@ function Write-JsonFile([string] $Path, $Value) {
     if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
     # Written next to the target and then moved, so a crash cannot leave half a file.
     $temp = "$Path.tmp"
-    [IO.File]::WriteAllText($temp, (ConvertTo-Json -InputObject $Value -Depth 6))
-    foreach ($try in 1..10) {
-        try {
-            # Replaced in one step, so the window and the watcher never see a missing file.
-            if (Test-Path -LiteralPath $Path) { [IO.File]::Replace($temp, $Path, [NullString]::Value) } else { [IO.File]::Move($temp, $Path) }
-            return
+    $lock = Enter-FileLock
+    try {
+        [IO.File]::WriteAllText($temp, (ConvertTo-Json -InputObject $Value -Depth 6))
+        foreach ($try in 1..10) {
+            try {
+                if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temp, $Path, [NullString]::Value) } else { [IO.File]::Move($temp, $Path) }
+                return
+            }
+            # An antivirus may be looking at it.
+            catch { if ($try -eq 10) { throw }; Start-Sleep -Milliseconds 50 }
         }
-        catch { if ($try -eq 10) { throw }; Start-Sleep -Milliseconds 50 }
     }
+    finally { Exit-FileLock $lock }
 }
 
 function Get-TuxNapConfig {
@@ -55,7 +84,7 @@ function Get-TuxNapConfig {
         language = 'en'          # en or id, for the window, the icon, and the notifications
         discord = ''             # webhook address, encrypted for this Windows user
     }
-    $saved = Read-JsonFile (Join-Path (Get-TuxNapHome) 'config.json')
+    $saved = Read-OwnFile (Join-Path (Get-TuxNapHome) 'config.json') 'file with the settings was'
     if ($saved) {
         foreach ($p in $saved.PSObject.Properties) {
             if ($config.PSObject.Properties[$p.Name]) { $config.($p.Name) = $p.Value }
@@ -68,6 +97,12 @@ function Get-TuxNapConfig {
 }
 
 function Save-TuxNapConfig($Config) { Write-JsonFile (Join-Path (Get-TuxNapHome) 'config.json') $Config }
+
+# Changes one setting and keeps everything that was changed elsewhere in the meantime.
+function Set-TuxNapSetting([string] $Name, $Value) {
+    $lock = Enter-FileLock
+    try { $config = Get-TuxNapConfig; $config.$Name = $Value; Save-TuxNapConfig $config } finally { Exit-FileLock $lock }
+}
 
 # --- Language -----------------------------------------------------------------------------
 # The program speaks English inside, also in the log and in the terminal. id.json holds the same sentences in
@@ -177,12 +212,10 @@ function Send-DiscordMessage([string] $Title, [string] $Text) {
 # Saves the address only when Discord accepts a test message. Returns nothing when it worked, and otherwise the reason.
 function Connect-Discord([string] $Url) {
     if (-not (Test-DiscordWebhook $Url)) { return 'That is not the address of a Discord webhook. Nothing was changed.' }
-    $config = Get-TuxNapConfig
-    $before = $config.discord
-    $config.discord = Protect-Text $Url
-    Save-TuxNapConfig $config
+    $before = (Get-TuxNapConfig).discord
+    Set-TuxNapSetting 'discord' (Protect-Text $Url)
     $problem = Send-DiscordMessage 'TuxNap is connected' 'You get a message here when WSL naps, wakes up, or has to stay on. Until then it stays quiet.'
-    if ($problem) { $config.discord = $before; Save-TuxNapConfig $config; "Discord did not accept the test message: $problem Nothing was changed." }
+    if ($problem) { Set-TuxNapSetting 'discord' $before; "Discord did not accept the test message: $problem Nothing was changed." }
 }
 
 function ConvertTo-ToastXml([string] $Title, [string] $Text) {
@@ -432,15 +465,7 @@ function Get-ContainerCount {
 
 # --- Nap and wake -------------------------------------------------------------------------
 
-function Get-NapState {
-    $path = Join-Path (Get-TuxNapHome) 'nap.json'
-    try { Read-JsonFile $path }
-    catch {
-        # Damaged, for example by a power cut. Reading it again would fail forever.
-        Move-Item -LiteralPath $path -Destination "$path.broken" -Force
-        Write-TuxNapLog "The list of stopped containers was damaged and is now in $path.broken"
-    }
-}
+function Get-NapState { Read-OwnFile (Join-Path (Get-TuxNapHome) 'nap.json') 'list of stopped containers was' }
 function Clear-NapState { Remove-Item -LiteralPath (Join-Path (Get-TuxNapHome) 'nap.json') -Force -ErrorAction SilentlyContinue }
 
 # Decides what to do before anything is stopped: 'nap', 'busy', 'unsupported', or 'off'.
@@ -557,6 +582,8 @@ function New-Watcher {
 # One check. The time and the running program are passed in, so the tests do not have to wait.
 function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
     $state = Get-NapState
+    # The waiting time can be as long as a day. After a problem, TuxNap does not wait that long.
+    $retry = [math]::Min(5, $Config.wakeAfterMinutes)
     # "tuxnap wake" was used. WSL then stays on until the program is closed.
     if ($Watcher.napping -and -not $state) { $Watcher.napping = $false; $Watcher.handled = if ($Trigger) { 'failed' } }
     # A nap the user asked for lasts until the user wants WSL back, by waking it or by opening it.
@@ -616,7 +643,7 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
         if (($Now - $Watcher.lastSeen).TotalMinutes -lt $Config.wakeAfterMinutes) { return }
         Write-TuxNapLog 'Nothing heavy is running. WSL wakes up'
         if (Stop-Nap) { $Watcher.napping = $false; $Watcher.handled = $null; $Watcher.wakeFailures = 0; Send-TuxNapNotice 'WSL is awake' 'Everything that was running before is starting again.' }
-        elseif (++$Watcher.wakeFailures -lt 3) { $Watcher.lastSeen = $Now; Send-TuxNapNotice 'WSL did not wake up completely' "TuxNap tries again in $($Config.wakeAfterMinutes) minutes." }
+        elseif (++$Watcher.wakeFailures -lt 3) { $Watcher.lastSeen = $Now.AddMinutes($retry - $Config.wakeAfterMinutes); Send-TuxNapNotice 'WSL did not wake up completely' "TuxNap tries again in $retry minutes." }
         else {
             # Trying forever would block every later nap.
             foreach ($d in (Get-NapState).distros) { Write-TuxNapLog "Not everything started in $($d.name): $($d.containers -join ' ')" }
@@ -625,7 +652,7 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
             Send-TuxNapNotice 'WSL did not wake up completely' 'TuxNap stops trying. "tuxnap log" shows the containers.'
         }
     }
-    elseif ($Watcher.handled -and ($Now - $Watcher.lastSeen).TotalMinutes -ge $Config.wakeAfterMinutes) {
+    elseif ($Watcher.handled -and ($Now - $Watcher.lastSeen).TotalMinutes -ge $(if ($Watcher.handled -match '\|nap\|') { $Config.wakeAfterMinutes } else { $retry })) {
         if ($Config.mode -ne 'active' -and $Watcher.handled -match '\|nap\|') { Write-TuxNapLog '[simulation] WSL would wake up now' }
         $Watcher.handled = $null
     }
@@ -749,6 +776,12 @@ function Get-WslSetting([string] $Text, [string] $Name) {
 }
 
 function Get-ComputerCheck {
+    # The watcher would take these questions for someone who is using WSL.
+    $busy = Enter-WslWork 20
+    try { Get-ComputerFact } finally { Exit-WslWork $busy }
+}
+
+function Get-ComputerFact {
     $os = Get-CimInstance Win32_OperatingSystem
     $vm = @(Get-WslProcess)
     $wslconfig = Join-Path $env:USERPROFILE '.wslconfig'

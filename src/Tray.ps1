@@ -58,9 +58,7 @@ $switch.add_Click({
 })
 $simulate.add_Click({
     Use-Program
-    $config = Get-TuxNapConfig
-    $config.mode = if ($config.mode -eq 'active') { 'simulate' } else { 'active' }
-    Save-TuxNapConfig $config
+    Set-TuxNapSetting 'mode' $(if ((Get-TuxNapConfig).mode -eq 'active') { 'simulate' } else { 'active' })
     Update-Tray -Fresh
 })
 $exit.add_Click({ Use-Program; Stop-Watcher | Out-Null; $exit.Enabled = $false; Update-Tray })

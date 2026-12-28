@@ -130,7 +130,6 @@ Fill in the [test form](https://github.com/darisees/TuxNap/issues/new?template=t
 [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test%20results). Please include:
 
 - your report. Click **Copy test report** on the first page of TuxNap, then paste it with **Ctrl + V**
-
 - the names of the games and where you got them, such as Steam, Epic Games, or Riot Games
 - whether your antivirus showed a warning
 - if you did part 2: whether all containers came back

@@ -235,6 +235,27 @@ Test 'a nap you ask for is refused for the same reasons as any other' {
     Equal 0 (Called '--shutdown'); Equal '' (Get-NapState)
     $global:Fake.running = @(); Equal 'WSL is not running' (Start-ManualNap)
 }
+Test 'a long waiting time does not keep TuxNap from trying again after a problem' {
+    $c = Active; $c.wakeAfterMinutes = 1440; $w = New-Watcher
+    Step-Watcher $w $game $c $t; Equal 'True' (Stop-Nap); Step-Watcher $w $game $c $t.AddMinutes(1); Equal 'False' $w.napping
+    Step-Watcher $w $null $c $t.AddMinutes(7); Step-Watcher $w $game $c $t.AddMinutes(8); Equal 'True' $w.napping
+    Step-Watcher $w $null $c $t.AddMinutes(1400); Equal 'True' $w.napping
+    Step-Watcher $w $null $c $t.AddMinutes(1449); Equal 'False' $w.napping
+}
+Test 'damaged settings are put aside, and TuxNap only simulates then' {
+    Save-TuxNapConfig (Active); $file = Join-Path $env:TUXNAP_HOME 'config.json'
+    [IO.File]::WriteAllText($file, '{ "mode": "act'); Equal 'simulate' (Get-TuxNapConfig).mode; Equal 'True' (Test-Path "$file.broken")
+    [IO.File]::WriteAllText((Join-Path $env:TUXNAP_HOME 'nap.json'), ''); Equal '' (Get-NapState); Equal 'True' (Test-Path (Join-Path $env:TUXNAP_HOME 'nap.json.broken'))
+}
+Test 'settings that are read while another part writes them are never missing' {
+    Save-TuxNapConfig (Active)
+    $writer = [powershell]::Create()
+    [void]$writer.AddScript('param($module) Import-Module $module -DisableNameChecking; foreach ($i in 1..150) { Set-TuxNapSetting wakeAfterMinutes $i }').AddArgument((Join-Path (Split-Path $PSScriptRoot -Parent) 'src\TuxNap.psm1'))
+    $run = $writer.BeginInvoke(); $wrong = 0; $reads = 0
+    while (-not $run.IsCompleted) { $reads++; if ((Get-TuxNapConfig).mode -ne 'active') { $wrong++ } }
+    $writer.EndInvoke($run); $writer.Dispose()
+    Equal 0 $wrong; Equal 'True' ($reads -gt 20); Equal 150 (Get-TuxNapConfig).wakeAfterMinutes
+}
 Test 'only one part of TuxNap works on WSL at a time' {
     $other = [powershell]::Create().AddScript({ $m = New-Object Threading.Mutex($false, 'Local\TuxNapWork'); [void]$m.WaitOne(); [Threading.Thread]::Sleep(1500); $m.ReleaseMutex() })
     $running = $other.BeginInvoke(); [Threading.Thread]::Sleep(500)

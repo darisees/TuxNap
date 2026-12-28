@@ -27,7 +27,7 @@ function New-TuxNapWindow {
     $window.Icon = $icon; $ui.Logo.Source = $icon
     $ui.Version.Text = "TuxNap $(Get-TuxNapVersion)"
     $script:labels = @(Get-Label $window)
-    foreach ($code in 'EN', 'ID') { Add-Handler $ui["Lang$code"] 'Click' { param($s) Set-Setting 'language' $s.Tag; Set-WindowLanguage $s.Tag; Show-Page $script:page } }
+    foreach ($code in 'EN', 'ID') { Add-Handler $ui["Lang$code"] 'Click' { param($s) Set-TuxNapSetting 'language' $s.Tag; Set-WindowLanguage $s.Tag; Show-Page $script:page } }
     Set-WindowLanguage (Get-TuxNapConfig).language
 
     Add-Handler $ui.Close 'Click' { $ui.Window.Close() }
@@ -35,14 +35,17 @@ function New-TuxNapWindow {
     foreach ($page in 'Home', 'Games', 'Apps', 'Discord', 'History') { Add-Handler $ui["Nav$page"] 'Checked' { param($s) Show-Page $s.Tag } }
 
     Add-Handler $ui.Start 'Click' { Start-ScheduledTask -TaskName 'TuxNap'; Show-Message 'TuxNap is starting.' }
-    Add-Handler $ui.Mode 'Click' { param($s) Set-Setting 'mode' $(if ($s.IsChecked) { 'active' } else { 'simulate' }); Update-Home }
+    Add-Handler $ui.Mode 'Click' { param($s) Set-TuxNapSetting 'mode' $(if ($s.IsChecked) { 'active' } else { 'simulate' }); Update-Home }
     Add-Handler $ui.Custom 'KeyDown' { param($s, $e) if ($e.Key -eq 'Return') { Set-CustomMinutes } }
     Add-Handler $ui.Custom 'LostFocus' { Set-CustomMinutes }
     Add-Handler $ui.Wake 'Click' { Start-Command 'wake' 'WSL is waking up. This can take a minute.' }
     Add-Handler $ui.Nap 'Click' { $ui.Actions.Visibility = 'Collapsed'; $ui.Confirm.Visibility = 'Visible'; [void]$ui.ConfirmNo.Focus() }
     Add-Handler $ui.ConfirmNo 'Click' { Hide-Confirm }
     Add-Handler $ui.ConfirmYes 'Click' { Hide-Confirm; Start-Command 'nap' 'The containers and WSL are stopping.' }
-    Add-Handler $ui.Report 'Click' { [Windows.Clipboard]::SetText((Get-TestReport)); Show-Message 'Copied. Paste it with Ctrl + V. Read it before you send it, because it shows which games you played and when.' }
+    Add-Handler $ui.Report 'Click' {
+        $ui.Report.IsEnabled = $false; Show-Message 'Making the report ...'
+        Start-Question 'try { Get-TestReport } catch { "" }' '' { param($report) $ui.Report.IsEnabled = $true; Copy-Report $report }
+    }
 
     Add-Handler $ui.AddFolder 'Click' {
         Add-Type -AssemblyName System.Windows.Forms
@@ -65,7 +68,7 @@ function New-TuxNapWindow {
             Show-Message $(if ($problem) { "$problem" } else { 'Connected. "TuxNap is connected" is in your channel now.' })
         }
     }
-    Add-Handler $ui.Disconnect 'Click' { Set-Setting 'discord' ''; Update-Discord; Show-Message 'Discord is off.' }
+    Add-Handler $ui.Disconnect 'Click' { Set-TuxNapSetting 'discord' ''; Update-Discord; Show-Message 'Discord is off.' }
     Add-Handler $ui.SendTest 'Click' {
         Start-Question 'Send-DiscordMessage "This is a test" "TuxNap can reach this channel."' '' {
             param($problem) Show-Message $(if ($problem) { "Discord did not accept it: $problem" } else { 'Sent. It is in your channel now.' })
@@ -114,8 +117,11 @@ function Show-Message([string] $Text) {
     $script:messageUntil = (Get-Date).AddSeconds([math]::Max(5, $Text.Length / 14))
 }
 
-# Read again before every change, so a change made elsewhere in the meantime is not lost.
-function Set-Setting([string] $Name, $Value) { $config = Get-TuxNapConfig; $config.$Name = $Value; Save-TuxNapConfig $config }
+function Copy-Report([string] $Report) {
+    if (-not $Report) { throw 'The report could not be made. Try it again' }
+    [Windows.Clipboard]::SetText($Report)
+    Show-Message 'Copied. Paste it with Ctrl + V. Read it before you send it, because it shows which games you played and when.'
+}
 
 function Hide-Confirm { $ui.Confirm.Visibility = 'Collapsed'; $ui.Actions.Visibility = 'Visible' }
 
@@ -195,7 +201,7 @@ function Set-CustomMinutes {
     $text = $ui.Custom.Text.Trim(); $minutes = 0
     if (-not $text -or $text -eq "$((Get-TuxNapConfig).wakeAfterMinutes)") { return }
     if ([int]::TryParse($text, [ref] $minutes) -and $minutes -ge 1 -and $minutes -le 1440) {
-        Set-Setting 'wakeAfterMinutes' $minutes; Show-Message "Saved. WSL wakes up $minutes minutes after you close the game or app."
+        Set-TuxNapSetting 'wakeAfterMinutes' $minutes; Show-Message "Saved. WSL wakes up $minutes minutes after you close the game or app."
     }
     else { Show-Message 'Type a whole number of minutes, from 1 to 1440 (1 day).'; $ui.Minutes.Tag = $null }
     Update-Home
@@ -232,7 +238,7 @@ function Update-Home {
             $pill = New-Object Windows.Controls.RadioButton
             $pill.Name = 'Minute'; $pill.GroupName = 'minutes'; $pill.Content = "$m"; $pill.Tag = $m; $pill.Style = $ui.Window.FindResource('Pill'); $pill.IsChecked = $m -eq $minutes
             [Windows.Automation.AutomationProperties]::SetName($pill, (T "$m minutes"))
-            Add-Handler $pill 'Click' { param($s) Set-Setting 'wakeAfterMinutes' $s.Tag; Update-Home }
+            Add-Handler $pill 'Click' { param($s) Set-TuxNapSetting 'wakeAfterMinutes' $s.Tag; Update-Home }
             [void]$ui.Minutes.Children.Add($pill)
         }
         $other = $minutes -notin 2, 5, 10, 30
@@ -255,7 +261,7 @@ function Update-Games {
     foreach ($folder in $script:folders) {
         $box = New-Choice 'Folder' $folder ($config.gameFolders -contains $folder) $folder {
             param($s)
-            if ($s.IsChecked) { Add-Folder $s.Tag } else { Set-Setting 'gameFolders' @((Get-TuxNapConfig).gameFolders | Where-Object { $_ -ne $s.Tag }) }
+            if ($s.IsChecked) { Add-Folder $s.Tag } else { Set-TuxNapSetting 'gameFolders' @((Get-TuxNapConfig).gameFolders | Where-Object { $_ -ne $s.Tag }) }
         }
         Add-Row $ui.Folders $box $(if ($config.gameFolders -notcontains $folder) { 'suggested' })
     }
@@ -266,14 +272,14 @@ function Update-Games {
 function Add-Folder([string] $Path) {
     $problem = Get-FolderProblem $Path
     if ($problem) { Show-Message $problem }
-    else { Set-Setting 'gameFolders' @(@((Get-TuxNapConfig).gameFolders) + $Path.TrimEnd('\') | Sort-Object -Unique) }
+    else { Set-TuxNapSetting 'gameFolders' @(@((Get-TuxNapConfig).gameFolders) + $Path.TrimEnd('\') | Sort-Object -Unique) }
     Update-Games
 }
 
 function Set-App([string] $Name, [string[]] $Processes, [bool] $Chosen) {
     $apps = @((Get-TuxNapConfig).apps | Where-Object { $_.name -ne $Name })
     if ($Chosen) { $apps += [pscustomobject]@{ name = $Name; processes = @($Processes) } }
-    Set-Setting 'apps' $apps
+    Set-TuxNapSetting 'apps' $apps
 }
 
 function Update-Apps {

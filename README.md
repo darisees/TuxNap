@@ -171,6 +171,7 @@ This table only lists what was seen on a real Windows, not what should work.
 | What | Where | Result |
 |---|---|---|
 | Real games: WSL naps, and everything is back afterwards | Laptop with Windows 11, Ubuntu, and 12 containers | Works with Magic Chess: Go Go and Honkai: Star Rail. Asleep after 6 to 15 seconds |
+| **Nap now** and **Wake WSL now**, with the window and the icon | The same laptop | Works. All 12 containers came back |
 | Containers are asked to stop, not cut off, and the same ones come back | Ubuntu 24.04 with Docker on GitHub Actions | Works |
 | WSL stays on for an open session, a `--rm` container, or a Docker that does not answer | Same | Works |
 | Docker that only answers root (`sudo docker`) | Same | Works |

@@ -12,7 +12,7 @@ command, and creates a task that starts TuxNap when you sign in. Run it again to
 nothing.
 #>
 param(
-    # Does not open the window after a new installation.
+    # Does not open the window afterwards. Without this it opens after a new installation, and after an update if it was open.
     [switch] $Quiet
 )
 
@@ -29,6 +29,7 @@ Import-Module (Join-Path $PSScriptRoot 'src\TuxNap.psm1') -Force -DisableNameChe
 $new = -not (Test-Path -LiteralPath (Join-Path (Get-TuxNapHome) 'config.json'))
 
 # --- Files. The old version is stopped first, so no file is in use.
+$open = [bool]@(Get-TuxNapProcess $program 'open')
 Stop-TuxNapTask $program
 if (-not (Test-Path -LiteralPath $program)) { New-Item -ItemType Directory -Path $program -Force | Out-Null }
 if ((Resolve-Path -LiteralPath $program).Path -ne $PSScriptRoot) {
@@ -57,4 +58,4 @@ Write-Host 'Click its icon next to the clock, or open "TuxNap" from the Start me
 if ($new) { Write-Host 'Nothing is stopped until you switch on "Let WSL nap" there.' }
 Write-Host 'Rather use the terminal? Open a new one and type: tuxnap'
 # Opened by Windows itself, so the window has no administrator rights, whatever this terminal has.
-if ($new -and -not $Quiet) { Start-Process explorer.exe -ArgumentList "`"$(Get-TuxNapShortcut)`"" }
+if (($new -or $open) -and -not $Quiet) { Start-Process explorer.exe -ArgumentList "`"$(Get-TuxNapShortcut)`"" }
