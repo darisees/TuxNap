@@ -9,7 +9,9 @@ $script:failed = 0
 function Check([string] $Name, [bool] $Ok) { if ($Ok) { Write-Host "ok    $Name" } else { $script:failed++; Write-Host "FAIL  $Name" -ForegroundColor Red } }
 function Linux([string] $Command, [string] $User = 'root') {
     $ErrorActionPreference = 'Continue'
-    $Command.Replace("`r", '') | & wsl.exe -d $distro -u $User --exec bash -s 2>&1 | ForEach-Object { "$_" }
+    # Encoded, because Windows PowerShell changes quotes and adds invisible characters on the way.
+    $code = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Command))
+    & wsl.exe -d $distro -u $User --exec bash -c "bash <(echo $code | base64 -d)" 2>&1 | ForEach-Object { "$_" }
 }
 function Wait-For([scriptblock] $Done, [int] $Seconds = 90) { $end = (Get-Date).AddSeconds($Seconds); while ((Get-Date) -lt $end) { if (& $Done) { return $true }; Start-Sleep 2 }; $false }
 
@@ -23,6 +25,8 @@ Linux 'useradd -m -s /bin/bash riley; printf "[boot]\nsystemd=true\n[user]\ndefa
 Linux 'export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && apt-get -qq install -y docker.io >/dev/null; systemctl is-active docker; docker version --format "{{.Server.Version}}"' | Write-Host
 # "web" notes when it is asked to stop, so a clean stop can be told from a power cut.
 Linux 'docker run -d --name web --restart always -v /srv:/srv alpine sh -c "trap \"echo clean >> /srv/stops; exit 0\" TERM; while :; do sleep 1; done"; docker run -d --name plain alpine sleep 100000; docker create --name idle alpine sleep 5' | Write-Host
+# Without wsl.exe, because TuxNap would see that as an open session.
+function Vm { [bool](Get-Process vmmemWSL, vmmem -ErrorAction SilentlyContinue) }
 function Running { (@(Linux 'docker ps --format "{{.Names}}"') | Sort-Object) -join ',' }
 Check 'two containers run before the test' ((Running) -eq 'plain,web')
 
@@ -48,7 +52,7 @@ $w = New-Watcher; Step-Watcher $w $game $config (Get-Date)
 Check 'an open session keeps WSL on' (-not $w.napping -and (Running) -eq 'plain,web')
 Stop-Process $session -Force; Start-Sleep 3
 
-Linux 'systemctl stop docker.socket docker; mv /var/run/docker.sock /var/run/x 2>/dev/null; (exec -a dockerd sleep 600) & sleep 1; cp /bin/sleep /usr/local/bin/dockerd; setsid /usr/local/bin/dockerd 600 >/dev/null 2>&1 < /dev/null & sleep 1; pgrep -x dockerd' | Write-Host
+Linux 'systemctl stop docker.socket docker; cp /bin/sleep /usr/local/bin/dockerd; setsid /usr/local/bin/dockerd 600 >/dev/null 2>&1 < /dev/null & sleep 1; pgrep -x dockerd' | Write-Host
 $w = New-Watcher; Step-Watcher $w $game $config (Get-Date)
 Check 'Docker that runs but does not answer keeps WSL on' (-not $w.napping -and (State))
 Linux 'pkill -x dockerd; rm /usr/local/bin/dockerd; systemctl start docker' | Write-Host
@@ -79,14 +83,15 @@ $settings = "$env:LOCALAPPDATA\TuxNap\config.json"
 $c = Get-Content $settings -Raw | ConvertFrom-Json; $c.checkSeconds = 5; $c.wakeAfterMinutes = 0.5; $c | ConvertTo-Json -Depth 6 | Set-Content $settings
 cmd.exe /c "`"$tuxnap`" add-folder C:\FakeGames"; cmd.exe /c "`"$tuxnap`" enable"
 $fake = Start-Process C:\FakeGames\FakeGame.exe -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
-Check 'installed: WSL naps while the game runs' (Wait-For { -not (State) } 90)
+Check 'installed: WSL naps while the game runs' (Wait-For { -not (Vm) } 90)
 Start-Sleep 40
-Check 'installed: WSL stays off as long as the game runs' (-not (State))
+Check 'installed: WSL stays off as long as the game runs' (-not (Vm))
 Stop-Process $fake
-Check 'installed: the containers are back after the game' (Wait-For { (State) -and (Running) -eq 'plain,web' } 150)
+Check 'installed: the containers are back after the game' ((Wait-For { Vm } 120) -and (Wait-For { (Running) -eq 'plain,web' } 60))
 $fake = Start-Process C:\FakeGames\FakeGame.exe -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
-Check 'installed: it naps a second time' (Wait-For { -not (State) } 90)
+Check 'installed: it naps a second time' (Wait-For { -not (Vm) } 90)
+Get-Content "$env:LOCALAPPDATA\TuxNap\tuxnap.log" | Write-Host
 cmd.exe /c "`"$tuxnap`" uninstall"
-Check 'uninstall during a nap wakes WSL first' ((State) -and (Running) -eq 'plain,web')
+Check 'uninstall during a nap wakes WSL first' ((Vm) -and (Running) -eq 'plain,web')
 Stop-Process $fake
 if ($script:failed) { throw "$($script:failed) checks failed" }
