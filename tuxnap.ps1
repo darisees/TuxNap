@@ -161,11 +161,11 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host ''
         Write-Host 'Leave this window open, and do this in Discord:'
         Write-Host '  1. Click the name of your server, and choose Server Settings'
-        Write-Host '  2. Choose Integrations, Webhooks, and New Webhook'
-        Write-Host '  3. Open the new webhook, choose the channel, and click Copy Webhook URL'
+        Write-Host '  2. Open Integrations, then Webhooks, and click New Webhook'
+        Write-Host '  3. Click the new webhook, choose a channel, and click Copy Webhook URL'
         Write-Host '  4. Come back here, right-click once to paste, and press Enter'
         Write-Host ''
-        Write-Host 'With more explanation: https://github.com/darisees/TuxNap/blob/main/docs/discord.md'
+        Write-Host 'With more explanation: https://github.com/darisees/TuxNap/blob/main/docs/testing.md'
         Write-Host ''
         $url = (New-Object Management.Automation.PSCredential 'x', (Read-Host 'Webhook address (it stays hidden)' -AsSecureString)).GetNetworkCredential().Password.Trim()
         if (-not (Test-DiscordWebhook $url)) { throw 'That is not the address of a Discord webhook. Nothing was changed.' }

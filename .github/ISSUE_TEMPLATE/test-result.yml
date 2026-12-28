@@ -1,5 +1,5 @@
 name: Test result / Hasil uji coba
-description: Tell which games were recognised. Ceritakan game apa saja yang dikenali.
+description: Tell which games were recognised. Ceritakan game apa saja yang terdeteksi.
 title: "Test: "
 labels: [test result]
 body:
@@ -12,7 +12,7 @@ body:
     id: games
     attributes:
       label: Games and apps / Game dan aplikasi
-      description: Name, where it comes from, and whether TuxNap noticed it. Nama, asalnya, dan apakah dikenali TuxNap.
+      description: Name, where it comes from, and whether TuxNap detected it. Nama, sumbernya, dan apakah terdeteksi TuxNap.
       placeholder: "Counter-Strike 2, Steam, yes"
     validations:
       required: true
@@ -33,12 +33,12 @@ body:
     attributes:
       label: What did you test? / Apa yang kamu tes?
       options:
-        - Simulation only / Hanya simulasi
-        - A real nap with WSL / Tidur sungguhan dengan WSL
+        - Simulation mode / Mode simulasi
+        - Active mode with WSL / Mode aktif dengan WSL
     validations:
       required: true
   - type: textarea
     id: wsl
     attributes:
-      label: Only with WSL / Hanya kalau memakai WSL
-      description: Your distro, and whether the same containers came back. Distro kamu, dan apakah container yang sama kembali.
+      label: Only for WSL users / Khusus pengguna WSL
+      description: Your distro, and whether all containers came back. Distro yang dipakai, dan apakah semua container nyala lagi.
