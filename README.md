@@ -76,14 +76,19 @@ Open **TuxNap** from the Start menu, or click its icon next to the clock. Window
 arrow there. The icon is a sun while WSL runs and a moon while it is off. Right-click it to let WSL nap or wake it
 right away.
 
-**Nap now** stops WSL without a game. It does not wake up by itself: click **Wake WSL now**, or use WSL again.
+There are two ways to let WSL nap, and they end differently:
+
+| | WSL stops | WSL wakes up |
+|---|---|---|
+| **By itself** | When a game or a chosen app opens | By itself, 5 minutes after you close it. Choose another time under **Wake up by itself after**, from 1 to 240 minutes |
+| **Nap now** | When you click it | Only when you click **Wake WSL now**, or use WSL again |
 
 TuxNap itself used about 60 MB of memory on the test laptop, and about 90 MB more while the window was open. Closing
 the window ends that part completely.
 
 ## Commands
 
-Everything also works without the window.
+Most things also work without the window.
 
 Type `tuxnap` to see this list in your terminal.
 

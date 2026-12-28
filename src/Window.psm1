@@ -30,6 +30,8 @@ function New-TuxNapWindow {
 
     Add-Handler $ui.Start 'Click' { Start-ScheduledTask -TaskName 'TuxNap'; Show-Message 'TuxNap is starting.' }
     Add-Handler $ui.Mode 'Click' { param($s) Set-Setting 'mode' $(if ($s.IsChecked) { 'active' } else { 'simulate' }); Update-Home }
+    Add-Handler $ui.Custom 'KeyDown' { param($s, $e) if ($e.Key -eq 'Return') { Set-CustomMinutes } }
+    Add-Handler $ui.Custom 'LostFocus' { Set-CustomMinutes }
     Add-Handler $ui.Wake 'Click' { Start-Command 'wake' 'WSL is waking up. This can take a minute.' }
     Add-Handler $ui.Nap 'Click' { $ui.Actions.Visibility = 'Collapsed'; $ui.Confirm.Visibility = 'Visible'; [void]$ui.ConfirmNo.Focus() }
     Add-Handler $ui.ConfirmNo 'Click' { Hide-Confirm }
@@ -73,10 +75,10 @@ function New-TuxNapWindow {
 # An error in a handler becomes a message in the window. Without this it would close the window.
 function Add-Handler($Element, [string] $Event, [scriptblock] $Body) {
     $script:handlers["$($Element.Name).$Event"] = $Body
-    $Element."add_$Event"({ param($s, $e) Invoke-Handler $s $e.RoutedEvent.Name })
+    $Element."add_$Event"({ param($s, $e) Invoke-Handler $s $e.RoutedEvent.Name $e })
 }
-function Invoke-Handler($Element, [string] $Event) {
-    try { & $script:handlers["$($Element.Name).$Event"] $Element } catch { Show-Message "That did not work: $($_.Exception.Message)" }
+function Invoke-Handler($Element, [string] $Event, $Details) {
+    try { & $script:handlers["$($Element.Name).$Event"] $Element $Details } catch { Show-Message "That did not work: $($_.Exception.Message)" }
 }
 
 function Show-Message([string] $Text) {
@@ -160,6 +162,16 @@ function Show-Page([string] $Name) {
     & "Update-$Name"
 }
 
+function Set-CustomMinutes {
+    $text = $ui.Custom.Text.Trim(); $minutes = 0
+    if (-not $text -or $text -eq "$((Get-TuxNapConfig).wakeAfterMinutes)") { return }
+    if ([int]::TryParse($text, [ref] $minutes) -and $minutes -ge 1 -and $minutes -le 240) {
+        Set-Setting 'wakeAfterMinutes' $minutes; Show-Message "Saved. WSL wakes up $minutes minutes after you close the game or app."
+    }
+    else { Show-Message 'Type a whole number of minutes, from 1 to 240.'; $ui.Minutes.Tag = $null }
+    Update-Home
+}
+
 function Update-Home {
     $view = Get-TuxNapView
     $busy = [bool]$script:command
@@ -180,19 +192,23 @@ function Update-Home {
     $ui.ModeText.Text = if ($view.mode -eq 'active') { 'WSL stops when a game or a chosen app opens. Save your work in WSL first.' } else { 'Off, so nothing is stopped yet. Check Games and Heavy apps first, and then switch this on.' }
     $ui.Wake.Visibility = if ($view.napping) { 'Visible' } else { 'Collapsed' }
     $ui.Nap.Visibility = if (-not $view.napping -and $view.running) { 'Visible' } else { 'Collapsed' }
+    $ui.NapHint.Visibility = $ui.Nap.Visibility
     $ui.Wake.IsEnabled = $ui.Nap.IsEnabled = -not $busy
     if ($view.napping -or $busy) { Hide-Confirm }
 
     $minutes = [int](Get-TuxNapConfig).wakeAfterMinutes
     if ($ui.Minutes.Tag -ne $minutes) {
         $ui.Minutes.Tag = $minutes; $ui.Minutes.Children.Clear()
-        foreach ($m in @(2, 5, 10, 30; $minutes) | Sort-Object -Unique) {
+        foreach ($m in 2, 5, 10, 30) {
             $pill = New-Object Windows.Controls.RadioButton
             $pill.Name = 'Minute'; $pill.GroupName = 'minutes'; $pill.Content = "$m"; $pill.Tag = $m; $pill.Style = $ui.Window.FindResource('Pill'); $pill.IsChecked = $m -eq $minutes
             [Windows.Automation.AutomationProperties]::SetName($pill, "$m minutes")
-            Add-Handler $pill 'Click' { param($s) Set-Setting 'wakeAfterMinutes' $s.Tag; $ui.Minutes.Tag = $s.Tag; Update-Home }
+            Add-Handler $pill 'Click' { param($s) Set-Setting 'wakeAfterMinutes' $s.Tag; Update-Home }
             [void]$ui.Minutes.Children.Add($pill)
         }
+        $other = $minutes -notin 2, 5, 10, 30
+        $ui.Custom.Text = if ($other) { "$minutes" } else { '' }
+        $ui.CustomBox.BorderBrush = if ($other) { '#FFC163' } else { '#372B70' }
     }
 }
 

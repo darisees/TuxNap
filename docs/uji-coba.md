@@ -68,6 +68,12 @@ kalau ada proses penting yang sedang berjalan di WSL. Daftar lengkap hal yang pe
 4. Tutup game dan tunggu sekitar 6 menit. Akan muncul notifikasi **WSL is awake**, artinya WSL sudah nyala lagi.
 5. Jalankan lagi command di langkah 1. Container yang jalan harusnya sama seperti sebelumnya.
 
+Waktu tunggunya 5 menit, dan bisa kamu ubah di bagian **Wake up by itself after**. Klik salah satu angka, atau ketik
+sendiri dari 1 sampai 240 menit lalu tekan **Enter**.
+
+> **Tombol Nap now cara kerjanya beda.** WSL langsung dimatikan tanpa menunggu game, dan **tidak** akan nyala lagi
+> sendiri. Klik **Wake WSL now** kalau kamu mau menyalakannya lagi.
+
 Riwayatnya bisa kamu lihat di halaman **History**, atau dengan `tuxnap log` di terminal. Ini contoh asli saat main
 Honkai: Star Rail:
 

@@ -55,6 +55,19 @@ try {
     Click (Item 'Mode'); Check 'the switch turns TuxNap on' ((Get-TuxNapConfig).mode -eq 'active')
     $pill = (Item 'Minutes').Children | Where-Object { $_.Tag -eq 10 }; Click $pill
     Check 'the waiting time can be changed' ((Get-TuxNapConfig).wakeAfterMinutes -eq 10)
+    foreach ($try in @{ text = '45'; saved = 45 }, @{ text = '0'; saved = 45 }, @{ text = 'abc'; saved = 45 }, @{ text = '241'; saved = 45 }) {
+        (Item 'Custom').Text = $try.text
+        (Item 'Custom').RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.UIElement]::LostFocusEvent)))
+        Check "typing $($try.text) minutes leaves $($try.saved)" ((Get-TuxNapConfig).wakeAfterMinutes -eq $try.saved -and (Item 'Custom').Text -eq '45')
+    }
+    (Item 'Custom').Text = '20'
+    $enter = New-Object Windows.Input.KeyEventArgs ([Windows.Input.Keyboard]::PrimaryDevice), ([Windows.PresentationSource]::FromVisual($window)), 0, 'Return'
+    $enter.RoutedEvent = [Windows.UIElement]::KeyDownEvent; (Item 'Custom').RaiseEvent($enter)
+    Check 'Enter saves it too' ((Get-TuxNapConfig).wakeAfterMinutes -eq 20)
+    Check 'no other choice is marked then' (-not @((Item 'Minutes').Children | Where-Object IsChecked))
+    Picture 'home-custom'
+    Click ((Item 'Minutes').Children | Where-Object { $_.Tag -eq 10 })
+    Check 'a fixed choice empties the box again' ((Get-TuxNapConfig).wakeAfterMinutes -eq 10 -and -not (Item 'Custom').Text)
 
     (Item 'NavGames').IsChecked = $true
     Click (Find-Box (Item 'Folders') $games)
