@@ -18,7 +18,10 @@ Unregister-TuxNapTask
 # Nobody would wake WSL after this, so it happens now.
 if (Get-NapState) {
     Write-Host 'WSL is napping, waking it up first'
-    if (-not (Stop-Nap)) { throw 'WSL did not wake up completely, so TuxNap was not removed. Run the command again.' }
+    if (-not (Stop-Nap)) {
+        Write-Host 'Not every container started again. Start them yourself in WSL:' -ForegroundColor Yellow
+        foreach ($d in (Get-NapState).distros) { if ($d.containers) { Write-Host "  $($d.name): docker start $($d.containers -join ' ')" } }
+    }
 }
 Remove-UserPath $program
 Unregister-TuxNapName

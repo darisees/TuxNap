@@ -7,6 +7,7 @@ Your WSL naps while you game, and wakes up when you're done.
   tuxnap add [name]       choose a running program, or give its file name (blender.exe)
   tuxnap add-folder PATH  treat every program in a folder as a game
   tuxnap remove NAME      stop reacting to an app or a folder
+  tuxnap ignore NAME      never react to a program, even in a game folder (tool.exe)
   tuxnap list             show everything TuxNap reacts to
   tuxnap simulate         only report what would happen (default)
   tuxnap enable           really stop and start WSL
@@ -37,6 +38,9 @@ function Add-App($Config, [string] $Name, [string[]] $Processes) {
     Write-Host "Added $Name ($($Processes -join ', '))"
 }
 
+# Accepts blender, blender.exe, and a full path.
+function Get-FileName([string] $Text) { ($Text.Trim('"') -replace '^.*[\\/]' -replace '\.exe$') + '.exe' }
+
 switch ($Command.ToLowerInvariant()) {
     'check' {
         $c = Get-ComputerCheck
@@ -61,7 +65,7 @@ switch ($Command.ToLowerInvariant()) {
     'add' {
         $config = Get-TuxNapConfig
         if ($value) {
-            $file = if ($value -match '\.exe$') { $value } else { "$value.exe" }
+            $file = Get-FileName $value
             Add-App $config ($file -replace '\.exe$') @($file)
             break
         }
@@ -77,20 +81,30 @@ switch ($Command.ToLowerInvariant()) {
     'add-folder' {
         if (-not $value -or -not (Test-Path -LiteralPath $value -PathType Container)) { throw "Folder not found: $value" }
         $folder = (Resolve-Path -LiteralPath $value).Path.TrimEnd('\')
-        # A whole drive or the Windows folder would make almost every program count as a game.
-        if ($folder -match '^[A-Za-z]:$' -or "$folder\".StartsWith("$env:SystemRoot\", 'OrdinalIgnoreCase')) { throw "Choose a folder that only holds games, not $folder" }
+        # These hold far more than games, so almost every program would count as one.
+        $broad = $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA
+        if ($folder -match '^[A-Za-z]:$' -or $broad -contains $folder -or "$folder\".StartsWith("$env:SystemRoot\", 'OrdinalIgnoreCase')) { throw "Choose a folder that only holds games, not $folder" }
         $config = Get-TuxNapConfig
         $config.gameFolders = @(@($config.gameFolders) + $folder | Sort-Object -Unique)
         Save-TuxNapConfig $config
         Write-Host "Added folder $folder."
     }
+    'ignore' {
+        if (-not $value) { throw 'Give the file name of a program, such as tool.exe. "tuxnap log" shows what TuxNap reacted to.' }
+        $config = Get-TuxNapConfig
+        $file = Get-FileName $value
+        $config.ignore = @(@($config.ignore) + $file | Sort-Object -Unique)
+        Save-TuxNapConfig $config
+        Write-Host "Ignoring $file. Undo it with: tuxnap remove $file"
+    }
     'remove' {
         if (-not $value) { throw 'Give the name of an app or a folder. "tuxnap list" shows them.' }
         $config = Get-TuxNapConfig
-        $before = $config.apps.Count + $config.gameFolders.Count
+        $before = $config.apps.Count + $config.gameFolders.Count + $config.ignore.Count
         $config.apps = @($config.apps | Where-Object { $_.name -ne $value })
         $config.gameFolders = @($config.gameFolders | Where-Object { $_ -ne $value.TrimEnd('\') })
-        if ($config.apps.Count + $config.gameFolders.Count -eq $before) { Write-Host "Not in the list: $value" }
+        $config.ignore = @($config.ignore | Where-Object { $_ -ne $value })
+        if ($config.apps.Count + $config.gameFolders.Count + $config.ignore.Count -eq $before) { Write-Host "Not in the list: $value" }
         else { Save-TuxNapConfig $config; Write-Host "Removed $value" }
     }
     'list' {
@@ -99,6 +113,7 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host 'Games known by name'; (Get-TuxNapCatalog).games | ForEach-Object { Write-Host "  $($_.name)" }
         Write-Host 'Heavy apps you chose'
         if ($config.apps) { $config.apps | ForEach-Object { Write-Host "  $($_.name) ($($_.processes -join ', '))" } } else { Write-Host '  none' }
+        if ($config.ignore) { Write-Host 'Ignored programs'; $config.ignore | ForEach-Object { Write-Host "  $_" } }
     }
     { $_ -in 'simulate', 'enable' } {
         $config = Get-TuxNapConfig
@@ -109,6 +124,7 @@ switch ($Command.ToLowerInvariant()) {
     }
     'status' {
         $state = Get-NapState
+        Write-Host "TuxNap $(Get-TuxNapVersion)"
         Write-Host "Mode: $((Get-TuxNapConfig).mode)"
         if ($state) { Write-Host "WSL has been napping since $($state.since), because of $($state.because)" } else { Write-Host 'WSL is not napping' }
     }
