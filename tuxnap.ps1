@@ -28,6 +28,8 @@ Turn on and off
   tuxnap enable             really stop and start WSL
   tuxnap simulate           only report what would happen, stop nothing
   tuxnap wake               wake WSL now, without waiting for the game to close
+  tuxnap discord            also send the notifications to a Discord channel
+  tuxnap discord off        stop sending them
   tuxnap uninstall          remove TuxNap from this computer
 '@
 
@@ -149,6 +151,21 @@ switch ($Command.ToLowerInvariant()) {
     'log' {
         $log = Join-Path (Get-TuxNapHome) 'tuxnap.log'
         if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 -Encoding UTF8 } else { Write-Host 'Nothing yet' }
+    }
+    'discord' {
+        $config = Get-TuxNapConfig
+        if ($value -eq 'off') { $config.discord = ''; Save-TuxNapConfig $config; Write-Host 'Discord is off'; break }
+        if ($value) { throw 'Type only "tuxnap discord". It asks for the address, so the address does not stay in the history of your terminal.' }
+        Write-Host 'In Discord: Edit Channel, Integrations, Webhooks, New Webhook, Copy Webhook URL.'
+        Write-Host 'Everyone in that channel can read the names of your games and apps, and when you use them.'
+        $url = (New-Object Management.Automation.PSCredential 'x', (Read-Host 'Paste the address here with a right-click, then press Enter. It stays hidden' -AsSecureString)).GetNetworkCredential().Password.Trim()
+        if (-not (Test-DiscordWebhook $url)) { throw 'That is not the address of a Discord webhook. Nothing was changed.' }
+        $before = $config.discord
+        $config.discord = Protect-Text $url
+        Save-TuxNapConfig $config
+        $problem = Send-DiscordMessage 'TuxNap is connected' 'From now on, this channel shows when WSL naps, wakes up, or stays on.'
+        if ($problem) { $config.discord = $before; Save-TuxNapConfig $config; throw "Discord did not accept the test message: $problem Nothing was changed." }
+        Write-Host 'Done. There is a test message in your channel now.'
     }
     'uninstall' {
         $script = Join-Path $PSScriptRoot 'uninstall.ps1'

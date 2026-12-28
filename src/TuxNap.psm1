@@ -3,7 +3,7 @@
 # program's memory, and it never needs administrator rights.
 
 $env:WSL_UTF8 = 1
-$script:Version = '0.1.0-beta'
+$script:Version = '0.2.0-beta'
 
 # A failed question to Windows must never look like the answer "nothing is running".
 $ErrorActionPreference = 'Stop'
@@ -45,6 +45,7 @@ function Get-TuxNapConfig {
         gameFolders = @()        # extra folders, next to Steam, Epic Games, and Riot Games
         apps = @()               # heavy apps chosen by the user: name + processes
         ignore = @()             # programs that never count, even in a game folder
+        discord = ''             # webhook address, encrypted for this Windows user
     }
     $saved = Read-JsonFile (Join-Path (Get-TuxNapHome) 'config.json')
     if ($saved) {
@@ -80,8 +81,12 @@ function Write-TuxNapLog([string] $Message) {
 
 # A Windows notification next to the log line. Notifications are a courtesy: if Windows refuses
 # one, for example because of Do Not Disturb, the log still has it.
-function Send-TuxNapNotice([string] $Title, [string] $Text) {
+function Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly) {
     Write-TuxNapLog "$Title. $Text"
+    if (-not $LocalOnly) {
+        $problem = Send-DiscordMessage $Title $Text
+        if ($problem) { Write-TuxNapLog "Discord message not sent: $problem" }
+    }
     try {
         # The installer registers the name TuxNap. Without it, the notification comes from PowerShell.
         $id = 'TuxNap'
@@ -96,6 +101,27 @@ function Send-TuxNapNotice([string] $Title, [string] $Text) {
         [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($toast)
     }
     catch { Write-TuxNapLog "Notification not shown: $($_.Exception.Message)" }
+}
+
+# --- Discord, only when the user sets it up -------------------------------------------------
+
+function Test-DiscordWebhook([string] $Url) { $Url -match '^https://((ptb|canary)\.)?discord(app)?\.com/api/webhooks/\d+/[\w-]+$' }
+
+# Anyone with the address can post in the channel, so it is not kept as plain text. Windows can only
+# decrypt it for the same user on the same computer.
+function Protect-Text([string] $Text) { ConvertTo-SecureString $Text -AsPlainText -Force | ConvertFrom-SecureString }
+function Unprotect-Text([string] $Text) { (New-Object Management.Automation.PSCredential 'x', (ConvertTo-SecureString $Text)).GetNetworkCredential().Password }
+
+# Returns nothing when it worked or is not set up, and otherwise what went wrong.
+function Send-DiscordMessage([string] $Title, [string] $Text) {
+    try {
+        $saved = (Get-TuxNapConfig).discord
+        if (-not $saved) { return }
+        $body = @{ embeds = @(@{ title = $Title; description = $Text; color = 0xFFC163 }); allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 5
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-RestMethod (Unprotect-Text $saved) -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 10 | Out-Null
+    }
+    catch { $_.Exception.Message }
 }
 
 function ConvertTo-ToastXml([string] $Title, [string] $Text) {
@@ -408,7 +434,7 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
             return
         }
         if ($Config.mode -ne 'active') {
-            Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped."
+            Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped." -LocalOnly
             return
         }
         Write-TuxNapLog "$($Trigger.name) is running. WSL takes a nap"

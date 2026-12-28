@@ -93,6 +93,7 @@ Type `tuxnap` to see this list in your terminal.
 | `tuxnap enable` | Really stops and starts WSL |
 | `tuxnap simulate` | Only reports what would happen |
 | `tuxnap wake` | Wakes WSL now, also while the game is still open |
+| `tuxnap discord` | Also sends the notifications to a Discord channel. `tuxnap discord off` stops it |
 | `tuxnap uninstall` | Removes TuxNap |
 
 ## How much memory comes back
@@ -124,7 +125,8 @@ TuxNap shuts down **all of WSL**, not only Docker. These are the situations to k
 | You use Docker Desktop | Not supported yet. TuxNap stops nothing | |
 | WSL turns itself off after a while | That is how WSL works by default. TuxNap does not change it | |
 
-TuxNap only reads the list of running programs. It never touches a game or its memory. How an anti-cheat
+TuxNap only reads the list of running programs. It never touches a game or its memory, and it sends nothing
+over the internet unless you connect Discord yourself. How an anti-cheat
 or an antivirus reacts is still outside its control, so please report it if one complains.
 
 ## Tested so far
