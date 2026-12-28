@@ -3,9 +3,15 @@
 # program's memory, and it never needs administrator rights.
 
 $env:WSL_UTF8 = 1
+$script:Version = '0.1.0-beta'
+
+# A failed question to Windows must never look like the answer "nothing is running".
+$ErrorActionPreference = 'Stop'
 
 # Helpers that live in game folders but are not games themselves.
-$script:NotAGame = 'wallpaper|anticheat|install|setup|redist|crash|unins|overlay|launcher|patcher|webhelper|cleanup|touchup|vconsole|^settings$|^steam'
+$script:NotAGame = 'wallpaper|anticheat|install|setup|redist|crash_?(handler|report|pad|sender|dump|msg)|unins|overlay|launcher|patcher|webhelper|cleanup|touchup|vconsole|^settings$|^steam|^unrealeditor|^blender$'
+
+function Get-TuxNapVersion { $script:Version }
 
 # --- Settings -----------------------------------------------------------------------------
 
@@ -35,6 +41,7 @@ function Get-TuxNapConfig {
         checkSeconds = 30
         gameFolders = @()        # extra folders, next to Steam, Epic Games, and Riot Games
         apps = @()               # heavy apps chosen by the user: name + processes
+        ignore = @()             # programs that never count, even in a game folder
     }
     $saved = Read-JsonFile (Join-Path (Get-TuxNapHome) 'config.json')
     if ($saved) {
@@ -44,6 +51,7 @@ function Get-TuxNapConfig {
     }
     $config.gameFolders = @($config.gameFolders | Where-Object { $_ })
     $config.apps = @($config.apps | Where-Object { $_ })
+    $config.ignore = @($config.ignore | Where-Object { $_ })
     $config
 }
 
@@ -56,11 +64,15 @@ function Write-TuxNapLog([string] $Message) {
     Write-Host $line
     $path = Join-Path (Get-TuxNapHome) 'tuxnap.log'
     $folder = Split-Path $path -Parent
-    if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
-    if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -gt 1MB) {
-        Move-Item -LiteralPath $path -Destination "$path.old" -Force
+    # A log that is locked for a moment is no reason to stop.
+    try {
+        if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
+        if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -gt 1MB) {
+            Move-Item -LiteralPath $path -Destination "$path.old" -Force
+        }
+        Add-Content -LiteralPath $path -Value $line -Encoding UTF8
     }
-    Add-Content -LiteralPath $path -Value $line -Encoding UTF8
+    catch { Write-Host "Not written to the log: $($_.Exception.Message)" }
 }
 
 # A Windows notification next to the log line. Notifications are a courtesy: if Windows refuses
@@ -100,7 +112,8 @@ function Get-SteamFolder {
 
 function ConvertFrom-SteamLibrary([string] $Text) {
     foreach ($m in [regex]::Matches($Text, '"path"\s+"([^"]+)"')) {
-        Join-Path ($m.Groups[1].Value -replace '\\\\', '\') 'steamapps\common'
+        # Join-Path would fail on a drive that is not connected.
+        ($m.Groups[1].Value -replace '\\\\', '\').TrimEnd('\') + '\steamapps\common'
     }
 }
 
@@ -119,7 +132,9 @@ function Get-RiotFolder {
 }
 
 function Get-GameFolder($Config) {
-    $all = @(Get-SteamFolder) + @(Get-EpicFolder) + @(Get-RiotFolder) + @($Config.gameFolders)
+    $all = @($Config.gameFolders) + @(foreach ($store in 'Steam', 'Epic', 'Riot') {
+        try { & "Get-${store}Folder" } catch { Write-TuxNapLog "The $store games could not be read: $($_.Exception.Message)" }
+    })
     $all | Where-Object { $_ -and (Test-Path -LiteralPath $_) } |
         ForEach-Object { $_.TrimEnd('\') + '\' } | Sort-Object -Unique
 }
@@ -159,6 +174,7 @@ function Get-ProcessList { Get-CimInstance Win32_Process -Property Name, Executa
 # Returns the first running game or chosen app, or nothing.
 function Find-Trigger($Processes, [string[]] $GameFolders, [string[]] $GameFiles, $Config, $Catalog) {
     foreach ($p in $Processes) {
+        if ($Config.ignore -contains $p.Name) { continue }
         $base = $p.Name -replace '\.exe$'
         foreach ($entry in $Catalog.games) {
             if ($entry.processes -contains $p.Name) { return [pscustomobject]@{ kind = 'game'; name = $entry.name; process = $p.Name } }
@@ -201,19 +217,33 @@ function Get-RunningDistro {
 # Terminals and VS Code keep a wsl.exe process open on the Windows side for as long as they are
 # connected. Looking inside Linux is not reliable, because WSL keeps a login shell of its own there.
 function Get-WslConnection {
-    $all = Get-CimInstance Win32_Process -Property Name, ProcessId, ParentProcessId
-    Get-ConnectionOwner @($all | Where-Object { $_.Name -ne 'bash.exe' -or (Test-WslBash $_.ProcessId) })
+    $all = Get-CimInstance Win32_Process -Property Name, ProcessId, ParentProcessId, ExecutablePath
+    Get-ConnectionOwner @($all | Where-Object { $_.Name -ne 'bash.exe' -or (Test-WslBash $_.ProcessId) }) @(Get-DistroPackage)
+}
+
+# Distros from the Microsoft Store have a program of their own, such as ubuntu2204.exe or debian.exe.
+# It stays open with the terminal. Returns the start of their folder names.
+function Get-DistroPackage {
+    Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.GetValue('PackageFamilyName') } | Where-Object { $_ } | ForEach-Object { '\WindowsApps\' + ($_ -replace '_[^_]*$') + '_' }
+}
+
+function Test-WslClient($Process, [string[]] $Packages) {
+    if ($Process.Name -match '^(wsl|wslg|bash|ubuntu[\d.]*|debian|kali)\.exe$') { return $true }
+    foreach ($package in $Packages) {
+        if ($Process.ExecutablePath -and $Process.ExecutablePath.IndexOf($package, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    }
+    $false
 }
 
 # Names the program behind each connection. wsl.exe starts a second wsl.exe, so that one is skipped.
-function Get-ConnectionOwner($Processes) {
-    $clients = 'wsl.exe', 'ubuntu.exe', 'bash.exe'
+function Get-ConnectionOwner($Processes, [string[]] $Packages) {
     $byId = @{}
     foreach ($p in $Processes) { $byId[[int]$p.ProcessId] = $p }
     $owners = foreach ($p in $Processes) {
-        if ($clients -notcontains $p.Name) { continue }
+        if (-not (Test-WslClient $p $Packages)) { continue }
         $parent = $byId[[int]$p.ParentProcessId]
-        if ($parent -and $clients -contains $parent.Name) { continue }
+        if ($parent -and (Test-WslClient $parent $Packages)) { continue }
         $owner = if ($parent) { $parent.Name } else { $p.Name }
         $owner -replace '\.exe$'
     }
@@ -226,15 +256,44 @@ function Test-WslBash([int] $Id) {
     $path -and $path.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase')
 }
 
-function Get-RunningContainer([string] $Distro) {
-    # Exit code 0 with no lines means Docker is there but idle. Any other code means no usable Docker.
-    $r = Invoke-Wsl @('-d', $Distro, '--exec', 'docker', 'ps', '--quiet', '--no-trunc')
-    if ($r.code -eq 0) { $r.lines }
+function Invoke-Docker([string] $Distro, [string] $User, [string[]] $Arguments) {
+    $as = if ($User) { @('-u', $User) } else { @() }
+    Invoke-Wsl (@('-d', $Distro) + $as + @('--exec', 'docker') + $Arguments)
+}
+
+# What runs in a distro, and whether TuxNap can stop it and bring it back. "problem" is empty if so.
+function Get-DistroWork([string] $Distro) {
+    $work = [pscustomobject]@{ name = $Distro; user = ''; docker = $false; containers = @(); problem = '' }
+    # Without the docker group, Docker only answers root.
+    foreach ($user in '', 'root') {
+        $r = Invoke-Docker $Distro $user @('ps', '--quiet', '--no-trunc')
+        if ($r.code -eq 0) { $work.docker = $true; $work.user = $user; $work.containers = @($r.lines); break }
+    }
+    if (-not $work.docker) {
+        if ((Invoke-Wsl @('-d', $Distro, '--exec', 'pgrep', '-x', 'dockerd')).code -eq 0) { $work.problem = "Docker in $Distro is running but does not answer" }
+        return $work
+    }
+    if ($work.containers) {
+        # Docker deletes a container that was started with --rm as soon as it stops.
+        $r = Invoke-Docker $Distro $work.user (@('inspect', '--format', '{{.HostConfig.AutoRemove}} {{.Name}}') + $work.containers)
+        $lost = @($r.lines | Where-Object { $_ -match '^true ' } | ForEach-Object { $_ -replace '^true /?' })
+        if ($r.code -ne 0) { $work.problem = "The containers in $Distro could not be checked" }
+        elseif ($lost) { $work.problem = "Docker would delete these containers when they stop (--rm): $($lost -join ', ')" }
+    }
+    $work
 }
 
 # --- Nap and wake -------------------------------------------------------------------------
 
-function Get-NapState { Read-JsonFile (Join-Path (Get-TuxNapHome) 'nap.json') }
+function Get-NapState {
+    $path = Join-Path (Get-TuxNapHome) 'nap.json'
+    try { Read-JsonFile $path }
+    catch {
+        # Damaged, for example by a power cut. Reading it again would fail forever.
+        Move-Item -LiteralPath $path -Destination "$path.broken" -Force
+        Write-TuxNapLog "The list of stopped containers was damaged and is now in $path.broken"
+    }
+}
 function Clear-NapState { Remove-Item -LiteralPath (Join-Path (Get-TuxNapHome) 'nap.json') -Force -ErrorAction SilentlyContinue }
 
 # Decides what to do before anything is stopped: 'nap', 'busy', 'unsupported', or 'off'.
@@ -252,14 +311,14 @@ function Get-NapPlan {
     [pscustomobject]@{ action = 'nap'; reason = ''; distros = $distros }
 }
 
-function Start-Nap($Plan, [string] $Because) {
-    $saved = @(foreach ($d in $Plan.distros) { [pscustomobject]@{ name = $d; containers = @(Get-RunningContainer $d) } })
+function Start-Nap($Work, [string] $Because) {
+    $saved = @($Work | Select-Object name, user, containers)
     # Saved before anything stops, so the containers can be started again even after a crash.
     Write-JsonFile (Join-Path (Get-TuxNapHome) 'nap.json') ([pscustomobject]@{ since = (Get-Date).ToString('s'); because = $Because; distros = $saved })
 
     foreach ($d in $saved) {
         if (-not $d.containers) { continue }
-        $r = Invoke-Wsl (@('-d', $d.name, '--exec', 'docker', 'stop') + $d.containers)
+        $r = Invoke-Docker $d.name $d.user (@('stop') + $d.containers)
         if ($r.code -ne 0) {
             Send-TuxNapNotice 'WSL stays on' "The containers in $($d.name) did not stop cleanly."
             Stop-Nap | Out-Null
@@ -285,13 +344,18 @@ function Stop-Nap {
     if (-not $state) { return $true }
     $ok = $true
     foreach ($d in $state.distros) {
-        if ((Invoke-Wsl @('-d', $d.name, '--exec', '/bin/true')).code -ne 0) { $ok = $false; continue }
+        if ((Invoke-Wsl @('-d', $d.name, '--exec', '/bin/sh', '-c', 'true')).code -ne 0) { $ok = $false; continue }
         $containers = @($d.containers | Where-Object { $_ })
         if (-not $containers) { continue }
         $started = $false
         foreach ($try in 1..12) {
             # Docker needs a few seconds after the distro starts.
-            if ((Invoke-Wsl (@('-d', $d.name, '--exec', 'docker', 'start') + $containers)).code -eq 0) { $started = $true; break }
+            $r = Invoke-Docker $d.name $d.user @('ps', '--all', '--quiet', '--no-trunc')
+            if ($r.code -eq 0) {
+                # Someone may have removed a container in the meantime.
+                $left = @($containers | Where-Object { $r.lines -contains $_ })
+                if (-not $left -or (Invoke-Docker $d.name $d.user (@('start') + $left)).code -eq 0) { $started = $true; break }
+            }
             Start-Sleep -Seconds 5
         }
         if (-not $started) { $ok = $false }
@@ -303,11 +367,16 @@ function Stop-Nap {
 # --- The watcher --------------------------------------------------------------------------
 
 function New-Watcher {
-    [pscustomobject]@{ napping = [bool](Get-NapState); lastSeen = Get-Date; handled = $null }
+    [pscustomobject]@{ napping = [bool](Get-NapState); lastSeen = Get-Date; handled = $null; wakeFailures = 0 }
 }
 
 # One check. The time and the running program are passed in, so the tests do not have to wait.
 function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
+    $state = Get-NapState
+    # "tuxnap wake" was used. WSL then stays on until the program is closed.
+    if ($Watcher.napping -and -not $state) { $Watcher.napping = $false; $Watcher.handled = 'failed' }
+    # Something is still waiting to be started, so it must not be overwritten by a new nap.
+    if (-not $Watcher.napping -and $state) { $Watcher.napping = $true }
     if ($Trigger) {
         $Watcher.lastSeen = $Now
         # After a failed nap, wait until the program is closed. Trying again and again would
@@ -326,21 +395,43 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
             else { Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($plan.reason)." }
             return
         }
+        if ($repeated) { return }
+        $work = @($plan.distros | ForEach-Object { Get-DistroWork $_ })
+        $problem = @($work.problem | Where-Object { $_ })
+        if ($problem) {
+            Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($problem -join '. ')."
+            $Watcher.handled = 'failed'
+            return
+        }
         if ($Config.mode -ne 'active') {
-            if (-not $repeated) { Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped." }
+            Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped."
             return
         }
         Write-TuxNapLog "$($Trigger.name) is running. WSL takes a nap"
-        if (Start-Nap $plan $Trigger.name) { $Watcher.napping = $true; Send-TuxNapNotice 'WSL is napping' "$($Trigger.name) has its memory now. WSL wakes up $($Config.wakeAfterMinutes) minutes after you close it." }
-        else { $Watcher.handled = 'failed' }
+        $asleep = $false
+        try { $asleep = Start-Nap $work $Trigger.name }
+        catch { Send-TuxNapNotice 'WSL stays on' "Something went wrong: $($_.Exception.Message)"; Stop-Nap | Out-Null }
+        if ($asleep) { $Watcher.napping = $true; Send-TuxNapNotice 'WSL is napping' "$($Trigger.name) has its memory now. WSL wakes up $($Config.wakeAfterMinutes) minutes after you close it." }
+        else {
+            $Watcher.handled = 'failed'
+            # Containers that did not start again are tried once more after the program is closed.
+            $Watcher.napping = [bool](Get-NapState)
+        }
         return
     }
 
     if ($Watcher.napping) {
         if (($Now - $Watcher.lastSeen).TotalMinutes -lt $Config.wakeAfterMinutes) { return }
         Write-TuxNapLog 'Nothing heavy is running. WSL wakes up'
-        if (Stop-Nap) { $Watcher.napping = $false; $Watcher.handled = $null; Send-TuxNapNotice 'WSL is awake' 'Everything that was running before is starting again.' }
-        else { $Watcher.lastSeen = $Now; Send-TuxNapNotice 'WSL did not wake up completely' "TuxNap tries again in $($Config.wakeAfterMinutes) minutes." }
+        if (Stop-Nap) { $Watcher.napping = $false; $Watcher.handled = $null; $Watcher.wakeFailures = 0; Send-TuxNapNotice 'WSL is awake' 'Everything that was running before is starting again.' }
+        elseif (++$Watcher.wakeFailures -lt 3) { $Watcher.lastSeen = $Now; Send-TuxNapNotice 'WSL did not wake up completely' "TuxNap tries again in $($Config.wakeAfterMinutes) minutes." }
+        else {
+            # Trying forever would block every later nap.
+            foreach ($d in (Get-NapState).distros) { Write-TuxNapLog "Not everything started in $($d.name): $($d.containers -join ' ')" }
+            Clear-NapState
+            $Watcher.napping = $false; $Watcher.handled = $null; $Watcher.wakeFailures = 0
+            Send-TuxNapNotice 'WSL did not wake up completely' 'TuxNap stops trying. "tuxnap log" shows the containers.'
+        }
     }
     elseif ($Watcher.handled -and ($Now - $Watcher.lastSeen).TotalMinutes -ge $Config.wakeAfterMinutes) {
         if ($Config.mode -ne 'active' -and $Watcher.handled -match '\|nap\|') { Write-TuxNapLog '[simulation] WSL would wake up now' }
@@ -357,7 +448,7 @@ function Start-Watcher {
         $watcher = New-Watcher
         $scanned = [datetime]::MinValue
         $known = ''
-        Write-TuxNapLog "TuxNap started in $((Get-TuxNapConfig).mode) mode"
+        Write-TuxNapLog "TuxNap $script:Version started in $((Get-TuxNapConfig).mode) mode"
         while ($true) {
             try {
                 # Read again every time, so changes made with the commands work without a restart.
@@ -394,8 +485,9 @@ function Get-ComputerCheck {
     if ($distros -match '^docker-desktop') { $docker = 'Docker Desktop (not supported yet)' }
     else {
         foreach ($d in $distros) {
-            $r = Invoke-Wsl @('-d', $d, '--exec', 'docker', 'ps', '--quiet')
-            if ($r.code -eq 0) { $docker = "in $d, $($r.lines.Count) containers running" }
+            $work = Get-DistroWork $d
+            if ($work.docker) { $docker = "in $d, $($work.containers.Count) containers running" }
+            if ($work.problem) { $docker = $work.problem }
         }
     }
     [pscustomobject]@{

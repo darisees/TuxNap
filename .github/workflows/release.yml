@@ -17,12 +17,17 @@ jobs:
       - name: Run the tests
         shell: powershell
         run: .\tests\run-tests.ps1
+      - name: Check that the tag matches the version in the program
+        shell: powershell
+        run: |
+          Import-Module .\src\TuxNap.psm1 -DisableNameChecking
+          if ("v$(Get-TuxNapVersion)" -ne $env:GITHUB_REF_NAME) { throw "The program says $(Get-TuxNapVersion), the tag says $env:GITHUB_REF_NAME" }
       - name: Build the zip
         shell: powershell
         run: |
           New-Item -ItemType Directory TuxNap | Out-Null
           Copy-Item install.ps1, uninstall.ps1, tuxnap.ps1, LICENSE, README.md, src -Destination TuxNap -Recurse
-          Compress-Archive TuxNap TuxNap.zip
+          Compress-Archive TuxNap\* TuxNap.zip
           $hash = (Get-FileHash TuxNap.zip -Algorithm SHA256).Hash.ToLower()
           Set-Content SHA256SUMS.txt "$hash  TuxNap.zip" -Encoding Ascii
       - name: Create the draft release

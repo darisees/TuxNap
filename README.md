@@ -14,7 +14,8 @@ the game, WSL and the same containers are back.
    any folder you add.
 2. Finds installed heavy apps, such as Fusion, Blender, or MATLAB. They only count after you choose them.
 3. Leaves WSL on when a terminal or another program is still connected to it.
-4. Stops the running containers, then WSL. If the containers do not stop, WSL stays on.
+4. Stops the running Docker containers, then WSL. If they do not stop, or if Docker would delete one
+   because it was started with `--rm`, WSL stays on.
 5. Five minutes after the last game or heavy app is closed, starts WSL and the containers that were
    running before. If WSL was already off, it stays off.
 
@@ -47,6 +48,7 @@ To remove everything, including the settings, run `tuxnap uninstall`.
 | `scan` | Finds installed heavy apps and lets you choose |
 | `add` | Lets you choose from the programs that are open now |
 | `add-folder PATH` | Treats every program in a folder as a game |
+| `ignore NAME` | Never reacts to a program, such as a tool that Steam installed |
 | `remove NAME`, `list` | Changes and shows what TuxNap reacts to |
 | `simulate`, `enable` | Only report, or really stop and start WSL |
 | `status`, `wake` | Shows the current state, or wakes WSL now |
@@ -70,8 +72,9 @@ a similar computer. This is one laptop, and frame rates were not measured.
 
 ## Known limitations
 
-- Work that runs in WSL without an open terminal, such as a background job, is not noticed and is
-  stopped. Save your work, or use `simulate` first.
+- Work that runs in WSL without an open terminal is not noticed and is stopped. Examples are a
+  background job, a Linux app with its own window, and Podman or Kubernetes containers. Save your
+  work, or use `simulate` first.
 - Shutting WSL down stops every distro, not only the one with Docker.
 - Docker Desktop is not supported yet. When it is running, TuxNap stops nothing.
 - By default, WSL turns itself off when nothing uses it. TuxNap does not change that.
@@ -84,10 +87,11 @@ On one laptop with Windows 11, Ubuntu, and 12 containers, unless noted.
 
 | | |
 |---|---|
-| Nap and wake with a real game | Magic Chess: Go Go |
+| Install, then nap and wake with a real game | Magic Chess: Go Go |
 | Open WSL session keeps WSL on | in simulation |
 | Install, update, and uninstall | clean Windows on GitHub Actions |
 | VS Code, Epic Games, other anti-cheats | not yet |
+| Distros other than Ubuntu | not yet |
 
 Want to help? The [test guide](docs/uji-coba.md) (in Indonesian) takes about 10 minutes and needs no WSL.
 

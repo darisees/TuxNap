@@ -16,7 +16,7 @@ function Equal($Expected, $Actual) {
 
 # The fake keeps the state of WSL and records every command.
 function Reset-FakeWsl {
-    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0; installed = $true; notices = @() }
+    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0; installed = $true; notices = @(); dockerUser = ''; dockerd = 0; autoRemove = 'false'; existing = $null }
 }
 & $module {
     function script:Invoke-Wsl([string[]] $Arguments) {
@@ -25,10 +25,15 @@ function Reset-FakeWsl {
         $code = 0; $lines = @()
         if ($text -like '--list*') { if ($global:Fake.running) { $lines = $global:Fake.running } else { $code = 1 } }
         elseif ($text -eq '--shutdown') { $code = $global:Fake.shutdownCode; if ($code -eq 0) { $global:Fake.running = @() } }
+        elseif ($text -like '*pgrep*') { $code = $global:Fake.dockerd }
+        # Docker that only answers root, or nobody at all.
+        elseif ($text -like '*docker*' -and $global:Fake.dockerUser -and $text -notlike "*-u $($global:Fake.dockerUser) *") { $code = 1 }
+        elseif ($text -like '*docker inspect*') { $lines = $global:Fake.containers | ForEach-Object { "$($global:Fake.autoRemove) /$_" } }
+        elseif ($text -like '*docker ps --all*') { $lines = if ($null -ne $global:Fake.existing) { $global:Fake.existing } else { $global:Fake.containers } }
         elseif ($text -like '*docker ps*') { $lines = $global:Fake.containers }
         elseif ($text -like '*docker stop*') { $code = $global:Fake.stopCode }
         elseif ($text -like '*docker start*') { $code = $global:Fake.startCode }
-        elseif ($text -like '*/bin/true') { $global:Fake.running = @('Ubuntu') }
+        elseif ($text -like '*/bin/sh*') { $global:Fake.running = @('Ubuntu') }
         [pscustomobject]@{ code = $code; lines = @($lines) }
     }
     function script:Get-WslConnection { $global:Fake.connected }
@@ -82,6 +87,10 @@ Test 'a choice accepts numbers, and "all" only where it is offered' {
 Test 'Steam libraries are read from the Steam file' {
     Equal 'D:\SteamLibrary\steamapps\common' (ConvertFrom-SteamLibrary "`"0`" { `"path`"  `"D:\\SteamLibrary`" }")
 }
+Test 'a Steam library on a drive that is gone does not hide the others' {
+    Equal 'Q:\Gone\steamapps\common,D:\Lib\steamapps\common' (@(ConvertFrom-SteamLibrary '"path" "Q:\\Gone" "path" "D:\\Lib"') -join ',')
+    $c = Get-TuxNapConfig; $c.gameFolders = @('Q:\Gone', $env:TEMP); Equal 'True' (@(Get-GameFolder $c) -contains ($env:TEMP.TrimEnd('\') + '\'))
+}
 Test 'the memory limit is read from .wslconfig, comments are ignored' {
     Equal '4GB' (Get-WslSetting "[wsl2]`r`n# memory=8GB`r`nmemory = 4GB # half`r`n" 'memory')
 }
@@ -113,7 +122,7 @@ Test 'wake: only after the waiting time, with the same containers' {
 Test 'WSL that was already off stays off' {
     $global:Fake.running = @(); $w = New-Watcher
     Step-Watcher $w $game (Active) $t; Step-Watcher $w $null (Active) $t.AddMinutes(10)
-    Equal 'False' $w.napping; Equal 0 (Called '*/bin/true')
+    Equal 'False' $w.napping; Equal 0 (Called '*/bin/sh*')
 }
 Test 'an open terminal keeps WSL on until it is closed' {
     $global:Fake.connected = @('WindowsTerminal'); $w = New-Watcher
@@ -141,12 +150,71 @@ Test 'a nap survives a restart of TuxNap' {
 Test 'WSL without Docker naps and wakes too' {
     $global:Fake.containers = @(); $w = New-Watcher; Step-Watcher $w $game (Active) $t
     Equal 'True' $w.napping; Equal 0 (Called '*docker stop*')
-    Step-Watcher $w $null (Active) $t.AddMinutes(6); Equal 'False' $w.napping; Equal 1 (Called '*/bin/true'); Equal 0 (Called '*docker start*')
+    Step-Watcher $w $null (Active) $t.AddMinutes(6); Equal 'False' $w.napping; Equal 1 (Called '*/bin/sh*'); Equal 0 (Called '*docker start*')
 }
 Test 'containers that do not start are tried again later' {
     $global:Fake.startCode = 1; $w = New-Watcher; Step-Watcher $w $game (Active) $t
     Step-Watcher $w $null (Active) $t.AddMinutes(6); Equal 'True' $w.napping
     $global:Fake.startCode = 0; Step-Watcher $w $null (Active) $t.AddMinutes(12); Equal 'False' $w.napping
+}
+Test 'after three failed wake-ups TuxNap stops trying, and later naps work' {
+    $global:Fake.startCode = 1; $w = New-Watcher; Step-Watcher $w $game (Active) $t
+    6, 12 | ForEach-Object { Step-Watcher $w $null (Active) $t.AddMinutes($_); Equal 'True' $w.napping }
+    Step-Watcher $w $null (Active) $t.AddMinutes(18); Equal 'False' $w.napping; Equal '' (Get-NapState)
+    Step-Watcher $w $game (Active) $t.AddMinutes(30); Equal 'True' $w.napping
+}
+Test 'a container that was removed during the nap is skipped' {
+    $w = New-Watcher; Step-Watcher $w $game (Active) $t
+    $global:Fake.existing = @('bbb', 'ccc'); Step-Watcher $w $null (Active) $t.AddMinutes(6)
+    Equal 'False' $w.napping; Equal 1 (Called '*docker start bbb')
+}
+Test 'containers that Docker would delete keep WSL on' {
+    $global:Fake.autoRemove = 'true'; $w = New-Watcher
+    0..3 | ForEach-Object { Step-Watcher $w $game (Active) $t.AddMinutes($_) }
+    Equal 0 (Called '*docker stop*'); Equal 0 (Called '--shutdown'); Equal 1 $global:Fake.notices.Count
+}
+Test 'Docker that only answers root is stopped and started as root' {
+    $global:Fake.dockerUser = 'root'; $w = New-Watcher; Step-Watcher $w $game (Active) $t
+    Equal 1 (Called '-d Ubuntu -u root --exec docker stop aaa bbb'); Step-Watcher $w $null (Active) $t.AddMinutes(6)
+    Equal 1 (Called '-d Ubuntu -u root --exec docker start aaa bbb'); Equal 'False' $w.napping
+}
+Test 'Docker that answers nobody keeps WSL on' {
+    $global:Fake.dockerUser = 'nobody'; $w = New-Watcher; Step-Watcher $w $game (Active) $t
+    Equal 0 (Called '--shutdown'); Equal 'False' $w.napping
+}
+Test 'containers that stay down after a failed nap are tried again, not forgotten' {
+    $global:Fake.shutdownCode = 1; $global:Fake.startCode = 1; $w = New-Watcher; Step-Watcher $w $game (Active) $t
+    Equal 'True' $w.napping; $global:Fake.startCode = 0
+    Step-Watcher $w $null (Active) $t.AddMinutes(6); Equal 'False' $w.napping; Equal '' (Get-NapState)
+}
+Test 'an error halfway through a nap starts the containers again' {
+    $global:Fake.connected = $null; $w = New-Watcher
+    & $module { $script:RealPlan = ${function:Get-NapPlan}; function script:Get-NapPlan { [pscustomobject]@{ action = 'nap'; reason = ''; distros = @('Ubuntu') } }
+        function script:Get-WslConnection { throw 'Windows did not answer' } }
+    try { Step-Watcher $w $game (Active) $t }
+    finally { & $module { Set-Item function:script:Get-NapPlan $script:RealPlan; function script:Get-WslConnection { $global:Fake.connected } } }
+    Equal 1 (Called '*docker stop*'); Equal 0 (Called '--shutdown'); Equal 1 (Called '*docker start aaa bbb'); Equal 'False' $w.napping
+}
+Test 'after "tuxnap wake" WSL stays on until the game is closed' {
+    $w = New-Watcher; Step-Watcher $w $game (Active) $t; Equal 'True' (Stop-Nap)
+    Step-Watcher $w $game (Active) $t.AddMinutes(1); Equal 1 (Called '--shutdown'); Equal 'False' $w.napping
+    Step-Watcher $w $null (Active) $t.AddMinutes(7); Step-Watcher $w $game (Active) $t.AddMinutes(8); Equal 2 (Called '--list*')
+}
+Test 'a damaged list of containers does not stop TuxNap' {
+    New-Item -ItemType Directory $env:TUXNAP_HOME -Force | Out-Null
+    Set-Content (Join-Path $env:TUXNAP_HOME 'nap.json') '{ "since'
+    Equal 'False' (New-Watcher).napping; Equal 'True' (Test-Path (Join-Path $env:TUXNAP_HOME 'nap.json.broken'))
+}
+Test 'an ignored program never counts, and a game with Crash in its name does' {
+    $c = Get-TuxNapConfig; $c.ignore = @('tool.exe')
+    Equal '' (Find-Trigger @(Proc 'Tool.exe' 'D:\Games\tool.exe') @('D:\Games\') @() $c $catalog).name
+    Equal 'CrashBandicoot' (Find-Trigger @(Proc 'CrashBandicoot.exe' 'D:\Games\CrashBandicoot.exe') @('D:\Games\') @() $c $catalog).name
+}
+Test 'programs of Store distros count as open terminals' {
+    $list = foreach ($x in @(1, 'ubuntu2204.exe', ''), @(2, 'alpine.exe', 'C:\Program Files\WindowsApps\Some.Alpine_1.0_x64__abc\alpine.exe'), @(3, 'other.exe', 'C:\x\other.exe')) {
+        [pscustomobject]@{ ProcessId = $x[0]; ParentProcessId = 0; Name = $x[1]; ExecutablePath = $x[2] }
+    }
+    Equal 'alpine,ubuntu2204' ((Get-ConnectionOwner $list @('\WindowsApps\Some.Alpine_')) -join ',')
 }
 
 Test 'a computer without WSL never calls wsl.exe' {
