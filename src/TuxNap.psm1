@@ -458,7 +458,7 @@ function Start-ManualNap {
         try { $asleep = Start-Nap $distros 'you' -Manual }
         catch { Stop-Nap | Out-Null; return "WSL stays on. Something went wrong: $($_.Exception.Message)" }
         if (-not $asleep) { return 'WSL stays on. "tuxnap log" shows why' }
-        Send-TuxNapNotice 'WSL is napping' 'You asked for it, so it stays off until you wake it.'
+        Send-TuxNapNotice 'WSL is napping' 'You asked for it, so it does not wake up by itself. Click "Wake WSL now" in TuxNap when you want it back.'
     }
     finally { Exit-WslWork $work }
 }
@@ -615,7 +615,7 @@ function Get-TuxNapView {
         $asked = $state.because -eq 'you'
         $view.title = if ($running) { 'WSL is on, its containers wait' } else { 'WSL is napping' }
         $view.short = if ($asked) { "since $since, because you asked for it" } else { "since $since, because of $($state.because)" }
-        $view.text = if ($state.manual) { "You asked for it at $since. WSL stays off until you wake it." }
+        $view.text = if ($state.manual) { "You asked for it at $since. It does not wake up by itself. Click Wake WSL now when you want it back." }
             else { "$(if ($asked) { 'You asked for it' } else { "Because of $($state.because)" }), since $since. WSL wakes up $($config.wakeAfterMinutes) minutes after the last game or heavy app is closed." }
     }
     elseif (-not (Test-WslInstalled)) { $view.title = 'WSL is not installed'; $view.short = 'There is nothing to stop'; $view.text = 'There is nothing to stop. TuxNap only writes down which games it notices.' }

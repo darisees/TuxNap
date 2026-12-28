@@ -48,7 +48,7 @@ $switch.add_Click({
     Use-Program
     $wake = (Get-TuxNapView).napping
     if (-not $wake) {
-        $answer = [Windows.Forms.MessageBox]::Show('Everything in WSL stops until you wake it. Save your work first. Stop WSL now?', 'TuxNap', 'YesNo', 'Warning', 'Button2')
+        $answer = [Windows.Forms.MessageBox]::Show('Everything in WSL stops, and it does not wake up by itself. Click "Wake WSL now" when you want it back. Save your work first. Stop WSL now?', 'TuxNap', 'YesNo', 'Warning', 'Button2')
         if ($answer -ne 'Yes') { return }
     }
     $script:task = Start-TuxNapCommand $(if ($wake) { 'wake' } else { 'nap' })

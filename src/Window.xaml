@@ -22,11 +22,11 @@
     <Style x:Key="Nav" TargetType="RadioButton">
       <Setter Property="Foreground" Value="#B9AEE6"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,4"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-        <Border x:Name="b" CornerRadius="8" Background="Transparent" BorderThickness="3,0,0,0" BorderBrush="Transparent" Padding="11,9"><ContentPresenter/></Border>
+        <Border x:Name="b" CornerRadius="8" Background="Transparent" Padding="14,9"><ContentPresenter/></Border>
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#241A48"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="#33276F"/></Trigger>
-          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#2A2054"/><Setter TargetName="b" Property="BorderBrush" Value="#FFC163"/><Setter Property="Foreground" Value="#FFD27A"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#33276F"/><Setter Property="Foreground" Value="#FFD27A"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
         </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="Pill" TargetType="RadioButton">
@@ -98,10 +98,10 @@
         <Border Style="{StaticResource Card}"><DockPanel><CheckBox x:Name="Mode" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="14,0,0,0" AutomationProperties.Name="Let WSL nap"/>
           <StackPanel><TextBlock FontWeight="SemiBold" Text="Let WSL nap"/><TextBlock x:Name="ModeText" Style="{StaticResource Small}"/></StackPanel></DockPanel></Border>
         <Border Style="{StaticResource Card}"><DockPanel><StackPanel x:Name="Minutes" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
-          <StackPanel><TextBlock FontWeight="SemiBold" Text="Wake up after"/><TextBlock Style="{StaticResource Small}" Text="Minutes after the last one is closed"/></StackPanel></DockPanel></Border>
+          <StackPanel><TextBlock FontWeight="SemiBold" Text="Wake up after"/><TextBlock Style="{StaticResource Small}" Text="Minutes after the last game or app is closed"/></StackPanel></DockPanel></Border>
         <StackPanel x:Name="Actions" Orientation="Horizontal"><Button x:Name="Wake" Style="{StaticResource On}" Content="Wake WSL now"/><Button x:Name="Nap" Style="{StaticResource Off}" Content="Nap now"/><Button x:Name="Report" Content="Copy test report"/></StackPanel>
         <Border x:Name="Confirm" Style="{StaticResource Card}" BorderBrush="#F0708A" Visibility="Collapsed"><StackPanel>
-          <TextBlock TextWrapping="Wrap" Margin="0,0,0,11" Text="Everything in WSL stops until you wake it. Save your work first."/>
+          <TextBlock TextWrapping="Wrap" Margin="0,0,0,11" Text="Everything in WSL stops, and it does not wake up by itself. Click Wake WSL now when you want it back. Save your work first."/>
           <StackPanel Orientation="Horizontal"><Button x:Name="ConfirmYes" Style="{StaticResource Off}" Content="Stop WSL now"/><Button x:Name="ConfirmNo" Content="Cancel"/></StackPanel></StackPanel></Border>
       </StackPanel>
 

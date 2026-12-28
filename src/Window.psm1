@@ -127,9 +127,9 @@ function New-Text([string] $Text, [string] $Style) {
 }
 
 # One line in a card: something on the left, and optionally a label or a button on the right.
-function Add-Row($Panel, $Left, $Right) {
+function Add-Row($Panel, $Left, $Right, [int] $Space = 3) {
     $row = New-Object Windows.Controls.DockPanel
-    $row.MinHeight = 34; $row.Margin = '0,3'
+    $row.MinHeight = 34; $row.Margin = "0,$Space"
     if ($Right -is [string] -and $Right) {
         $tag = New-Object Windows.Controls.Border
         $tag.Background = '#33276F'; $tag.CornerRadius = 9; $tag.Padding = '9,2'; $tag.Margin = '10,0,0,0'; $tag.VerticalAlignment = 'Center'
@@ -264,7 +264,7 @@ function Update-History {
     $lines = @(if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path -Tail 40 -Encoding UTF8 })
     [array]::Reverse($lines)
     foreach ($line in $lines) {
-        if ($line -match '^(\d{4}-\d\d-\d\d) (\d\d:\d\d):\d\d (.+)$') { Add-Row $ui.Lines (New-Text $Matches[3]) "$($Matches[1]) $($Matches[2])" }
+        if ($line -match '^(\d{4}-\d\d-\d\d) (\d\d:\d\d):\d\d (.+)$') { Add-Row $ui.Lines (New-Text $Matches[3]) "$($Matches[1]) $($Matches[2])" 10 }
     }
     if (-not $ui.Lines.Children.Count) { Add-Row $ui.Lines (New-Text 'Nothing yet.' 'Small') }
 }
