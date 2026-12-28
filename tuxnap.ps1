@@ -156,16 +156,27 @@ switch ($Command.ToLowerInvariant()) {
         $config = Get-TuxNapConfig
         if ($value -eq 'off') { $config.discord = ''; Save-TuxNapConfig $config; Write-Host 'Discord is off'; break }
         if ($value) { throw 'Type only "tuxnap discord". It asks for the address, so the address does not stay in the history of your terminal.' }
-        Write-Host 'In Discord: Edit Channel, Integrations, Webhooks, New Webhook, Copy Webhook URL.'
-        Write-Host 'Everyone in that channel can read the names of your games and apps, and when you use them.'
-        $url = (New-Object Management.Automation.PSCredential 'x', (Read-Host 'Paste the address here with a right-click, then press Enter. It stays hidden' -AsSecureString)).GetNetworkCredential().Password.Trim()
+        Write-Host 'TuxNap can also send its notifications to a channel in Discord.'
+        Write-Host 'Everyone in that channel can then see the names of your games and apps, and when you use them.'
+        Write-Host ''
+        Write-Host 'Leave this window open, and do this in Discord:'
+        Write-Host '  1. Click the name of your server, and choose Server Settings'
+        Write-Host '  2. Choose Integrations, Webhooks, and New Webhook'
+        Write-Host '  3. Open the new webhook, choose the channel, and click Copy Webhook URL'
+        Write-Host '  4. Come back here, right-click once to paste, and press Enter'
+        Write-Host ''
+        Write-Host 'With more explanation: https://github.com/darisees/TuxNap/blob/main/docs/discord.md'
+        Write-Host ''
+        $url = (New-Object Management.Automation.PSCredential 'x', (Read-Host 'Webhook address (it stays hidden)' -AsSecureString)).GetNetworkCredential().Password.Trim()
         if (-not (Test-DiscordWebhook $url)) { throw 'That is not the address of a Discord webhook. Nothing was changed.' }
         $before = $config.discord
         $config.discord = Protect-Text $url
         Save-TuxNapConfig $config
-        $problem = Send-DiscordMessage 'TuxNap is connected' 'From now on, this channel shows when WSL naps, wakes up, or stays on.'
+        $problem = Send-DiscordMessage 'TuxNap is connected' 'You get a message here when WSL naps, wakes up, or has to stay on. Until then it stays quiet.'
         if ($problem) { $config.discord = $before; Save-TuxNapConfig $config; throw "Discord did not accept the test message: $problem Nothing was changed." }
-        Write-Host 'Done. There is a test message in your channel now.'
+        Write-Host 'Done. "TuxNap is connected" is in your channel now.'
+        if ($config.mode -ne 'active') { Write-Host 'TuxNap only simulates now, and that is not sent to Discord. Turn it on with: tuxnap enable' }
+        else { Write-Host 'The next message comes when a game or a chosen app opens.' }
     }
     'uninstall' {
         $script = Join-Path $PSScriptRoot 'uninstall.ps1'

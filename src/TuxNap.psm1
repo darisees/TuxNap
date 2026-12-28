@@ -412,6 +412,7 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
         # After a failed nap, wait until the program is closed. Trying again and again would
         # stop and start the containers in a loop.
         if ($Watcher.napping -or $Watcher.handled -eq 'failed') { return }
+        $simulated = $Config.mode -ne 'active'
         $plan = Get-NapPlan
         # The same situation is reported once, not on every check.
         $situation = "$($Trigger.name)|$($plan.action)|$($plan.reason)"
@@ -422,18 +423,18 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
             if ($repeated) { return }
             # WSL that is off anyway is not worth a notification.
             if ($plan.action -eq 'off') { Write-TuxNapLog "$($Trigger.name) is running. Nothing to stop: $($plan.reason)" }
-            else { Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($plan.reason)." }
+            else { Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($plan.reason)." -LocalOnly:$simulated }
             return
         }
         if ($repeated) { return }
         $work = @($plan.distros | ForEach-Object { Get-DistroWork $_ })
         $problem = @($work.problem | Where-Object { $_ })
         if ($problem) {
-            Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($problem -join '. ')."
+            Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($problem -join '. ')." -LocalOnly:$simulated
             $Watcher.handled = 'failed'
             return
         }
-        if ($Config.mode -ne 'active') {
+        if ($simulated) {
             Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped." -LocalOnly
             return
         }

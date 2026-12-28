@@ -96,6 +96,12 @@ Type `tuxnap` to see this list in your terminal.
 | `tuxnap discord` | Also sends the notifications to a Discord channel. `tuxnap discord off` stops it |
 | `tuxnap uninstall` | Removes TuxNap |
 
+### Notifications in Discord (optional)
+
+The notifications always appear in Windows. `tuxnap discord` also sends them to a Discord channel, so you can see
+on your phone when WSL naps and when it is back. The guide shows every step, from creating the webhook to the first
+message: [English](docs/discord.md) · [Bahasa Indonesia](docs/discord-id.md)
+
 ## How much memory comes back
 
 WSL can already return unused cache to Windows (`autoMemoryReclaim`), and that works. This is what

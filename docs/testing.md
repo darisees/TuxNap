@@ -68,6 +68,8 @@ Skip this part if something important runs in WSL. Read
    tuxnap simulate
    ```
 
+Want the notifications on your phone too? You can [connect Discord](discord.md). This is optional.
+
 Something went wrong? `tuxnap wake` starts WSL and your containers again.
 
 ## Send the result

@@ -69,6 +69,8 @@ Lewati bagian ini kalau ada hal penting yang berjalan di WSL. Baca dulu
    tuxnap simulate
    ```
 
+Mau notifikasinya masuk ke HP juga? Kamu bisa [menghubungkan Discord](discord-id.md). Ini opsional.
+
 Ada yang salah? `tuxnap wake` menyalakan lagi WSL dan container kamu.
 
 ## Kirim hasilnya

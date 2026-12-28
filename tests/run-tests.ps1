@@ -16,7 +16,7 @@ function Equal($Expected, $Actual) {
 
 # The fake keeps the state of WSL and records every command.
 function Reset-FakeWsl {
-    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0; installed = $true; notices = @(); dockerUser = ''; dockerd = 0; autoRemove = 'false'; existing = $null; discord = @(); discordError = '' }
+    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0; installed = $true; notices = @(); dockerUser = ''; dockerd = 0; autoRemove = 'false'; existing = $null; discord = @(); discordError = ''; sent = 0 }
 }
 & $module {
     function script:Invoke-Wsl([string[]] $Arguments) {
@@ -42,7 +42,7 @@ function Reset-FakeWsl {
         if ($global:Fake.discordError) { throw $global:Fake.discordError }
         $global:Fake.discord += "$Uri $([Text.Encoding]::UTF8.GetString($Body))"
     }
-    function script:Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly) { $global:Fake.notices += "$Title. $Text" }
+    function script:Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly) { if (-not $LocalOnly) { $global:Fake.sent++ }; $global:Fake.notices += "$Title. $Text" }
     function script:Start-Sleep { }
     function script:Write-Host { }
 }
@@ -231,6 +231,13 @@ Test 'Discord gets a message only when it is set up, and the address is not stor
     Equal '' (Send-DiscordMessage 'WSL is napping' 'Portal has its memory now.'); Equal 1 $global:Fake.discord.Count
     Equal 'True' ($global:Fake.discord[0].StartsWith("$url {") -and $global:Fake.discord[0] -match 'WSL is napping')
     $global:Fake.discordError = 'no network'; Equal 'no network' (Send-DiscordMessage 'a' 'b')
+}
+Test 'a simulation sends nothing to Discord, a real nap does' {
+    Step-Watcher (New-Watcher) $game (Get-TuxNapConfig) $t
+    $global:Fake.connected = @('Code'); Step-Watcher (New-Watcher) $game (Get-TuxNapConfig) $t
+    $global:Fake.connected = @(); $global:Fake.autoRemove = 'true'; Step-Watcher (New-Watcher) $game (Get-TuxNapConfig) $t
+    Equal 3 $global:Fake.notices.Count; Equal 0 $global:Fake.sent
+    $global:Fake.autoRemove = 'false'; Step-Watcher (New-Watcher) $game (Active) $t; Equal 1 $global:Fake.sent
 }
 Test 'only the address of a Discord webhook is accepted' {
     Equal 'True' (Test-DiscordWebhook 'https://discord.com/api/webhooks/123/abc')
