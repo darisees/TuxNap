@@ -24,13 +24,11 @@ $value = ($Rest -join ' ').Trim()
 trap { Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
 
 # Returns the chosen items. Enter chooses nothing, so nothing is added by accident.
-function Read-Choice([object[]] $Items, [string] $Question) {
+# "all" is only offered where every item is a sensible choice.
+function Read-Choice([object[]] $Items, [string] $Question, [switch] $All) {
     for ($i = 0; $i -lt $Items.Count; $i++) { Write-Host ('  {0,2}. {1}' -f ($i + 1), $Items[$i].label) }
-    $answer = Read-Host "$Question (numbers separated by commas, Enter for none)"
-    foreach ($n in $answer -split '[,\s]+') {
-        $number = 0
-        if ([int]::TryParse($n, [ref] $number) -and $number -ge 1 -and $number -le $Items.Count) { $Items[$number - 1] }
-    }
+    $hint = if ($All) { 'numbers separated by commas, "all" for all of them, Enter for none' } else { 'numbers separated by commas, Enter for none' }
+    foreach ($number in @(ConvertFrom-Choice (Read-Host "$Question ($hint)") $Items.Count -All:$All)) { $Items[$number - 1] }
 }
 
 function Add-App($Config, [string] $Name, [string[]] $Processes) {
@@ -58,7 +56,7 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host 'Installed apps that are known to be heavy:'
         $items = @($found | ForEach-Object { [pscustomobject]@{ label = $_.name; app = $_ } })
         Write-Host 'Do not choose an app that you use together with WSL, because WSL would stop while it is open.'
-        foreach ($choice in @(Read-Choice $items 'Which ones should make WSL nap?')) { Add-App $config $choice.app.name $choice.app.processes }
+        foreach ($choice in @(Read-Choice $items 'Which ones should make WSL nap?' -All)) { Add-App $config $choice.app.name $choice.app.processes }
     }
     'add' {
         $config = Get-TuxNapConfig
