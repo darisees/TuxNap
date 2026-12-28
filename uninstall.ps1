@@ -25,6 +25,7 @@ if (Get-NapState) {
 }
 Remove-UserPath $program
 Unregister-TuxNapName
+Remove-TuxNapShortcut
 if (-not $KeepSettings) { Remove-Item -LiteralPath (Get-TuxNapHome) -Recurse -Force -ErrorAction SilentlyContinue }
 Set-Location $env:USERPROFILE
 if (Test-Path -LiteralPath $program) { Remove-Item -LiteralPath $program -Recurse -Force }

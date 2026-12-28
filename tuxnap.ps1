@@ -10,6 +10,9 @@ $value = ($Rest -join ' ').Trim()
 trap { Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
 
 $Help = @'
+The window
+  tuxnap open               see and change everything with the mouse
+
 Look
   tuxnap status             is TuxNap on, and is WSL napping
   tuxnap log                the last things TuxNap did, with the time
@@ -28,7 +31,10 @@ Choose what TuxNap reacts to
 Turn on and off
   tuxnap enable             really stop and start WSL
   tuxnap simulate           only report what would happen, stop nothing
+  tuxnap nap                stop WSL now, until you wake it
   tuxnap wake               wake WSL now, without waiting for the game to close
+  tuxnap stop               end TuxNap until you sign in again
+  tuxnap start              start it again
   tuxnap discord            also send the notifications to a Discord channel
   tuxnap discord off        stop sending them
   tuxnap uninstall          remove TuxNap from this computer
@@ -41,8 +47,7 @@ function Show-Status {
     Write-Host "TuxNap $(Get-TuxNapVersion)"
     Write-Host "Mode: $mode ($meaning)"
     # The task can be missing when someone runs the script from the unpacked folder.
-    $watching = try { [Threading.Mutex]::OpenExisting('Local\TuxNap').Dispose(); $true } catch { $false }
-    if (-not $watching) { Write-Host 'TuxNap is not watching for games right now. Run install.ps1, or sign in again.' -ForegroundColor Yellow }
+    if (-not (Test-WatcherRunning)) { Write-Host 'TuxNap is not watching for games right now. Start it with: tuxnap start' -ForegroundColor Yellow }
     if ($state) { Write-Host "WSL has been napping since $($state.since), because of $($state.because)" } else { Write-Host 'WSL is not napping' }
 }
 
@@ -98,12 +103,7 @@ switch ($Command.ToLowerInvariant()) {
             Add-App $config ($file -replace '\.exe$') @($file)
             break
         }
-        # Only programs with a window, so the list stays short.
-        $items = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -notin 'explorer', 'ApplicationFrameHost', 'TextInputHost', 'SystemSettings' } | Group-Object ProcessName |
-            ForEach-Object {
-                $mb = [int](($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
-                [pscustomobject]@{ label = "$($_.Name) ($mb MB)"; name = $_.Name; mb = $mb }
-            } | Sort-Object mb -Descending)
+        $items = @(Get-OpenApp | ForEach-Object { [pscustomobject]@{ label = "$($_.name) ($($_.mb) MB)"; name = $_.name } })
         if (-not $items) { Write-Host 'Open the app first, then run "tuxnap add" again.'; break }
         foreach ($choice in @(Read-Choice $items 'Which ones should make WSL nap?')) { Add-App $config $choice.name @("$($choice.name).exe") }
     }
@@ -167,7 +167,24 @@ switch ($Command.ToLowerInvariant()) {
     'status' { Show-Status }
     'wake' {
         if (-not (Get-NapState)) { Write-Host 'WSL is not napping'; break }
-        if (Stop-Nap) { Write-Host 'WSL and its containers are back' } else { throw 'WSL did not wake up completely. Run "tuxnap wake" again.' }
+        $problem = Stop-NapNow
+        if ($problem) { throw $problem }
+        Write-Host 'WSL and its containers are back'
+    }
+    'nap' {
+        $problem = Start-ManualNap
+        if ($problem) { throw $problem }
+        Write-Host 'WSL is napping until you wake it with: tuxnap wake'
+    }
+    'open' {
+        Import-Module (Join-Path $PSScriptRoot 'src\Window.psm1') -Force -DisableNameChecking
+        Show-TuxNapWindow
+    }
+    'stop' { if (Stop-Watcher) { Write-Host 'TuxNap stops. It starts again when you sign in, or with: tuxnap start' } else { Write-Host 'TuxNap is not running' } }
+    'start' {
+        if (Test-WatcherRunning) { Write-Host 'TuxNap is already running'; break }
+        Start-ScheduledTask -TaskName 'TuxNap'
+        Write-Host 'TuxNap is running'
     }
     'log' {
         $log = Join-Path (Get-TuxNapHome) 'tuxnap.log'
@@ -197,12 +214,8 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host 'With more explanation: https://github.com/darisees/TuxNap/blob/main/docs/testing.md'
         Write-Host ''
         $url = (New-Object Management.Automation.PSCredential 'x', (Read-Host 'Webhook address (it stays hidden)' -AsSecureString)).GetNetworkCredential().Password.Trim()
-        if (-not (Test-DiscordWebhook $url)) { throw 'That is not the address of a Discord webhook. Nothing was changed.' }
-        $before = $config.discord
-        $config.discord = Protect-Text $url
-        Save-TuxNapConfig $config
-        $problem = Send-DiscordMessage 'TuxNap is connected' 'You get a message here when WSL naps, wakes up, or has to stay on. Until then it stays quiet.'
-        if ($problem) { $config.discord = $before; Save-TuxNapConfig $config; throw "Discord did not accept the test message: $problem Nothing was changed." }
+        $problem = Connect-Discord $url
+        if ($problem) { throw $problem }
         Write-Host 'Done. "TuxNap is connected" is in your channel now.'
         if ($config.mode -ne 'active') { Write-Host 'TuxNap only simulates now, and that is not sent to Discord. Turn it on with: tuxnap enable' }
         else { Write-Host 'The next message comes when a game or a chosen app opens.' }

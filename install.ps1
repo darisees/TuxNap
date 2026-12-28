@@ -7,11 +7,12 @@ Run it from the unpacked folder:
 
   powershell -ExecutionPolicy Bypass -File .\install.ps1
 
-It copies the files to %LOCALAPPDATA%\Programs\TuxNap, adds the "tuxnap" command, and creates a
-task that starts TuxNap when you sign in. Run it again to update. It downloads nothing.
+It copies the files to %LOCALAPPDATA%\Programs\TuxNap, adds TuxNap to the Start menu and the "tuxnap"
+command, and creates a task that starts TuxNap when you sign in. Run it again to update. It downloads
+nothing.
 #>
 param(
-    # Without questions. A new installation then only simulates.
+    # Does not open the window after a new installation.
     [switch] $Quiet
 )
 
@@ -45,28 +46,15 @@ Add-UserPath $program
 Register-TuxNapName
 Write-Host "Installed in $program"
 
-# --- Settings. An update keeps the ones that are there.
-if ($new) {
-    $config = Get-TuxNapConfig
-    Save-TuxNapConfig $config
-    if (-not $Quiet) {
-        Write-Host ''
-        & (Join-Path $program 'tuxnap.ps1') check
-        Write-Host ''
-        & (Join-Path $program 'tuxnap.ps1') add-folder
-        Write-Host ''
-        & (Join-Path $program 'tuxnap.ps1') scan
-        Write-Host ''
-        Write-Host 'When a game or a chosen app starts, TuxNap stops your containers and shuts WSL down.'
-        Write-Host 'Unsaved work in WSL can be lost. An open terminal keeps WSL on.'
-        $answer = Read-Host 'Turn it on now? [Y] Yes  [N] Only simulate first (N)'
-        if ($answer -match '^\s*(y|yes)\s*$') { & (Join-Path $program 'tuxnap.ps1') enable } else { & (Join-Path $program 'tuxnap.ps1') simulate }
-    }
-}
+# --- Settings. An update keeps the ones that are there. A new installation simulates until you turn it on.
+if ($new) { Save-TuxNapConfig (Get-TuxNapConfig) }
 
 Register-TuxNapTask $program
+Add-TuxNapShortcut $program
 Write-Host ''
 Write-Host "Done. TuxNap is watching for games in $((Get-TuxNapConfig).mode) mode, and starts by itself when you sign in."
-Write-Host 'Close this window, open a new terminal, and type one of these:'
-Write-Host '  tuxnap status   shows whether it works'
-Write-Host '  tuxnap          shows every command'
+Write-Host 'Click its icon next to the clock, or open "TuxNap" from the Start menu.'
+if ($new) { Write-Host 'Nothing is stopped until you switch on "Let WSL nap" there.' }
+Write-Host 'Rather use the terminal? Open a new one and type: tuxnap'
+# Opened by Windows itself, so the window has no administrator rights, whatever this terminal has.
+if ($new -and -not $Quiet) { Start-Process explorer.exe -ArgumentList "`"$(Get-TuxNapShortcut)`"" }

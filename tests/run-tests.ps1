@@ -43,6 +43,7 @@ function Reset-FakeWsl {
         $global:Fake.discord += "$Uri $([Text.Encoding]::UTF8.GetString($Body))"
     }
     function script:Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly) { if (-not $LocalOnly) { $global:Fake.sent++ }; $global:Fake.notices += "$Title. $Text" }
+    function script:Get-WslProcess { if ($global:Fake.running) { [pscustomobject]@{ WorkingSet64 = 1GB } } }
     function script:Start-Sleep { }
     function script:Write-Host { }
 }
@@ -207,6 +208,40 @@ Test 'after "tuxnap wake" WSL stays on until the game is closed' {
     Step-Watcher $w $game (Active) $t.AddMinutes(1); Equal 1 (Called '--shutdown'); Equal 'False' $w.napping
     Step-Watcher $w $null (Active) $t.AddMinutes(7); Step-Watcher $w $game (Active) $t.AddMinutes(8); Equal 2 (Called '--list*')
 }
+Test 'a nap you ask for lasts until you wake it, also when a game comes and goes' {
+    Equal '' (Start-ManualNap); Equal '' "$($global:Fake.running)"; Equal 'True' (Get-NapState).manual
+    $w = [pscustomobject]@{ napping = $false; lastSeen = $t; handled = $null; wakeFailures = 0 }
+    Step-Watcher $w $null (Active) $t.AddHours(1); Step-Watcher $w $game (Active) $t.AddHours(2); Step-Watcher $w $null (Active) $t.AddHours(9)
+    Equal 0 (Called '*docker start*'); Equal 1 (Called '--shutdown')
+    Equal 'WSL is already napping' (Start-ManualNap)
+    Equal '' (Stop-NapNow); Equal 1 (Called '*docker start aaa bbb'); Equal 'WSL is not napping' (Stop-NapNow)
+    # A game that starts right after that makes WSL nap again.
+    Step-Watcher $w $null (Active) $t.AddHours(9.1); Step-Watcher $w $game (Active) $t.AddHours(9.2); Equal 2 (Called '--shutdown')
+}
+Test 'opening WSL during a nap you asked for brings the containers back' {
+    $null = Start-ManualNap; $w = [pscustomobject]@{ napping = $false; lastSeen = $t; handled = $null; wakeFailures = 0 }
+    Step-Watcher $w $null (Active) $t; $global:Fake.running = @('Ubuntu')
+    Step-Watcher $w $game (Active) $t.AddMinutes(1); Equal 0 (Called '*docker start*')
+    Step-Watcher $w $null (Active) $t.AddMinutes(2); Equal 1 (Called '*docker start aaa bbb'); Equal '' (Get-NapState)
+}
+Test 'a nap you asked for ends like any other after you sign in again' {
+    $null = Start-ManualNap; $w = New-Watcher; Equal 'False' (Get-NapState).manual
+    Step-Watcher $w $null (Active) (Get-Date).AddMinutes(6); Equal 1 (Called '*docker start aaa bbb')
+}
+Test 'a nap you ask for is refused for the same reasons as any other' {
+    $global:Fake.connected = @('Code'); Equal 'True' ((Start-ManualNap) -match 'in use by: Code')
+    $global:Fake.connected = @(); $global:Fake.autoRemove = 'true'; Equal 'True' ((Start-ManualNap) -match '--rm')
+    $global:Fake.autoRemove = 'false'; $global:Fake.stopCode = 1; Equal 'True' ((Start-ManualNap) -match 'stays on')
+    Equal 0 (Called '--shutdown'); Equal '' (Get-NapState)
+    $global:Fake.running = @(); Equal 'WSL is not running' (Start-ManualNap)
+}
+Test 'only one part of TuxNap works on WSL at a time' {
+    $other = [powershell]::Create().AddScript({ $m = New-Object Threading.Mutex($false, 'Local\TuxNapWork'); [void]$m.WaitOne(); [Threading.Thread]::Sleep(1500); $m.ReleaseMutex() })
+    $running = $other.BeginInvoke(); [Threading.Thread]::Sleep(500)
+    Equal '' (Enter-WslWork); $mine = Enter-WslWork 10; Equal 'True' ($null -ne $mine); Exit-WslWork $mine
+    $null = $other.EndInvoke($running); $other.Dispose()
+}
+
 Test 'a damaged list of containers does not stop TuxNap' {
     New-Item -ItemType Directory $env:TUXNAP_HOME -Force | Out-Null
     Set-Content (Join-Path $env:TUXNAP_HOME 'nap.json') '{ "since'
