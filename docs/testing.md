@@ -33,6 +33,7 @@ In this mode TuxNap only writes down what it would do. It does not shut anything
    on.
 6. If you see a list of heavy apps, press **Enter** to skip it.
 7. When it asks "Turn it on now?", type **N** and press **Enter**.
+
    ![The installation from start to finish. The suggested folder is chosen by its number, Enter skips the list of apps, and N chooses simulation mode](images/guide-install.png)
 
    *Your folders and apps are different. A list is not there if TuxNap finds nothing for it.*

@@ -34,6 +34,7 @@ Di mode ini TuxNap hanya mencatat apa yang akan dilakukan. Tidak ada yang dimati
    **Enter** untuk lanjut.
 6. Kalau muncul daftar aplikasi berat, tekan **Enter** saja untuk melewatinya.
 7. Kalau muncul pertanyaan "Turn it on now?", ketik **N** lalu tekan **Enter**.
+
    ![Proses install dari awal sampai selesai. Pilih folder dengan nomornya, Enter untuk melewati daftar aplikasi, dan N untuk memilih mode simulasi](images/guide-install.png)
 
    *Folder dan aplikasi di komputermu pasti berbeda. Kalau TuxNap tidak menemukan apa-apa, daftarnya tidak muncul.*
