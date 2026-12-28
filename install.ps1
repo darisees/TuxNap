@@ -53,6 +53,8 @@ if ($new) {
         Write-Host ''
         & (Join-Path $program 'tuxnap.ps1') check
         Write-Host ''
+        & (Join-Path $program 'tuxnap.ps1') add-folder
+        Write-Host ''
         & (Join-Path $program 'tuxnap.ps1') scan
         Write-Host ''
         Write-Host 'When a game or a chosen app starts, TuxNap stops your containers and shuts WSL down.'

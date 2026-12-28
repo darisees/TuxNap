@@ -28,10 +28,17 @@ In this mode TuxNap only writes down what it would do. It does not shut anything
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-5. If you see a list of apps, press **Enter** to skip it.
-6. When it asks "Turn it on now?", type **N** and press **Enter**.
-7. Open a game, wait one minute, and close it. Try a few more games if you like.
-8. Open a **new** terminal and run:
+5. TuxNap shows where it looks for games. Steam, Epic Games, and Riot Games are found automatically. Are your games
+   somewhere else? Choose a suggested folder by its number, or paste the path of your own folder. Press **Enter** to go
+   on.
+6. If you see a list of heavy apps, press **Enter** to skip it.
+7. When it asks "Turn it on now?", type **N** and press **Enter**.
+   ![The installation from start to finish. The suggested folder is chosen by its number, Enter skips the list of apps, and N chooses simulation mode](images/guide-install.png)
+
+   *Your folders and apps are different. A list is not there if TuxNap finds nothing for it.*
+
+8. Open a game, wait one minute, and close it. Try a few more games if you like.
+9. Open a **new** terminal and run:
 
    ```powershell
    tuxnap log
@@ -44,7 +51,8 @@ If TuxNap detected your game, you see a line like this:
 ```
 
 This is usually the file name of the game, not its full title. Counter-Strike 2, for example, shows up as `cs2`. If
-your game is not in the log, please report that too. It is just as useful.
+your game is not in the log, its folder may be missing: run `tuxnap add-folder` and try again. Please report it in any
+case. It is just as useful.
 
 If your antivirus shows a warning, stop and take a screenshot. Please do not turn your antivirus off.
 
@@ -70,6 +78,10 @@ important is running in WSL. The README lists [everything to watch out for](../R
 4. Close the game and wait about six minutes. You get the notification **WSL is awake**, which means that WSL is running
    again.
 5. Run the command from step 1 again. You should see the same containers as before.
+
+With `tuxnap log` you can read what happened. This is a real session of Honkai: Star Rail:
+
+![The log shows when WSL went to sleep and when it was awake again](images/guide-log.png)
 
 To go back to simulation mode after the test, run `tuxnap simulate`. If WSL does not come back, run `tuxnap wake`.
 
@@ -98,6 +110,8 @@ TuxNap 0.2.0-beta or newer. Run `tuxnap status` to check your version.
 5. Click **New Webhook**, then click the webhook you just created. Choose your channel, save if Discord asks, and click
    **Copy Webhook URL**.
 6. Go back to the terminal, right-click once to paste, and press **Enter**. The URL is hidden on purpose.
+
+   ![The terminal waits for the address, and then says that the test message is in your channel](images/guide-discord.png)
 
 If it worked, the message **TuxNap is connected** appears in your channel right away. After that, you only get a message
 when something happens:
