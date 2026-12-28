@@ -43,6 +43,7 @@ function Reset-FakeWsl {
         $global:Fake.discord += "$Uri $([Text.Encoding]::UTF8.GetString($Body))"
     }
     function script:Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly) { if (-not $LocalOnly) { $global:Fake.sent++ }; $global:Fake.notices += "$Title. $Text" }
+    function script:Get-WslProcess { if ($global:Fake.running) { [pscustomobject]@{ WorkingSet64 = 1GB } } }
     function script:Start-Sleep { }
     function script:Write-Host { }
 }
@@ -207,6 +208,61 @@ Test 'after "tuxnap wake" WSL stays on until the game is closed' {
     Step-Watcher $w $game (Active) $t.AddMinutes(1); Equal 1 (Called '--shutdown'); Equal 'False' $w.napping
     Step-Watcher $w $null (Active) $t.AddMinutes(7); Step-Watcher $w $game (Active) $t.AddMinutes(8); Equal 2 (Called '--list*')
 }
+Test 'a nap you ask for lasts until you wake it, also when a game comes and goes' {
+    Equal '' (Start-ManualNap); Equal '' "$($global:Fake.running)"; Equal 'True' (Get-NapState).manual
+    $w = [pscustomobject]@{ napping = $false; lastSeen = $t; handled = $null; wakeFailures = 0 }
+    Step-Watcher $w $null (Active) $t.AddHours(1); Step-Watcher $w $game (Active) $t.AddHours(2); Step-Watcher $w $null (Active) $t.AddHours(9)
+    Equal 0 (Called '*docker start*'); Equal 1 (Called '--shutdown')
+    Equal 'WSL is already napping' (Start-ManualNap)
+    Equal '' (Stop-NapNow); Equal 1 (Called '*docker start aaa bbb'); Equal 'WSL is not napping' (Stop-NapNow)
+    # A game that starts right after that makes WSL nap again.
+    Step-Watcher $w $null (Active) $t.AddHours(9.1); Step-Watcher $w $game (Active) $t.AddHours(9.2); Equal 2 (Called '--shutdown')
+}
+Test 'opening WSL during a nap you asked for brings the containers back' {
+    $null = Start-ManualNap; $w = [pscustomobject]@{ napping = $false; lastSeen = $t; handled = $null; wakeFailures = 0 }
+    Step-Watcher $w $null (Active) $t; $global:Fake.running = @('Ubuntu')
+    Step-Watcher $w $game (Active) $t.AddMinutes(1); Equal 0 (Called '*docker start*')
+    Step-Watcher $w $null (Active) $t.AddMinutes(2); Equal 1 (Called '*docker start aaa bbb'); Equal '' (Get-NapState)
+}
+Test 'a nap you asked for ends like any other after you sign in again' {
+    $null = Start-ManualNap; $w = New-Watcher; Equal 'False' (Get-NapState).manual
+    Step-Watcher $w $null (Active) (Get-Date).AddMinutes(6); Equal 1 (Called '*docker start aaa bbb')
+}
+Test 'a nap you ask for is refused for the same reasons as any other' {
+    $global:Fake.connected = @('Code'); Equal 'True' ((Start-ManualNap) -match 'in use by: Code')
+    $global:Fake.connected = @(); $global:Fake.autoRemove = 'true'; Equal 'True' ((Start-ManualNap) -match '--rm')
+    $global:Fake.autoRemove = 'false'; $global:Fake.stopCode = 1; Equal 'True' ((Start-ManualNap) -match 'stays on')
+    Equal 0 (Called '--shutdown'); Equal '' (Get-NapState)
+    $global:Fake.running = @(); Equal 'WSL is not running' (Start-ManualNap)
+}
+Test 'a long waiting time does not keep TuxNap from trying again after a problem' {
+    $c = Active; $c.wakeAfterMinutes = 1440; $w = New-Watcher
+    Step-Watcher $w $game $c $t; Equal 'True' (Stop-Nap); Step-Watcher $w $game $c $t.AddMinutes(1); Equal 'False' $w.napping
+    Step-Watcher $w $null $c $t.AddMinutes(7); Step-Watcher $w $game $c $t.AddMinutes(8); Equal 'True' $w.napping
+    Step-Watcher $w $null $c $t.AddMinutes(1400); Equal 'True' $w.napping
+    Step-Watcher $w $null $c $t.AddMinutes(1449); Equal 'False' $w.napping
+}
+Test 'damaged settings are put aside, and TuxNap only simulates then' {
+    Save-TuxNapConfig (Active); $file = Join-Path $env:TUXNAP_HOME 'config.json'
+    [IO.File]::WriteAllText($file, '{ "mode": "act'); Equal 'simulate' (Get-TuxNapConfig).mode; Equal 'True' (Test-Path "$file.broken")
+    [IO.File]::WriteAllText((Join-Path $env:TUXNAP_HOME 'nap.json'), ''); Equal '' (Get-NapState); Equal 'True' (Test-Path (Join-Path $env:TUXNAP_HOME 'nap.json.broken'))
+}
+Test 'settings that are read while another part writes them are never missing' {
+    Save-TuxNapConfig (Active)
+    $writer = [powershell]::Create()
+    [void]$writer.AddScript('param($module) Import-Module $module -DisableNameChecking; foreach ($i in 1..150) { Set-TuxNapSetting wakeAfterMinutes $i }').AddArgument((Join-Path (Split-Path $PSScriptRoot -Parent) 'src\TuxNap.psm1'))
+    $run = $writer.BeginInvoke(); $wrong = 0; $reads = 0
+    while (-not $run.IsCompleted) { $reads++; if ((Get-TuxNapConfig).mode -ne 'active') { $wrong++ } }
+    $writer.EndInvoke($run); $writer.Dispose()
+    Equal 0 $wrong; Equal 'True' ($reads -gt 20); Equal 150 (Get-TuxNapConfig).wakeAfterMinutes
+}
+Test 'only one part of TuxNap works on WSL at a time' {
+    $other = [powershell]::Create().AddScript({ $m = New-Object Threading.Mutex($false, 'Local\TuxNapWork'); [void]$m.WaitOne(); [Threading.Thread]::Sleep(1500); $m.ReleaseMutex() })
+    $running = $other.BeginInvoke(); [Threading.Thread]::Sleep(500)
+    Equal '' (Enter-WslWork); $mine = Enter-WslWork 10; Equal 'True' ($null -ne $mine); Exit-WslWork $mine
+    $null = $other.EndInvoke($running); $other.Dispose()
+}
+
 Test 'a damaged list of containers does not stop TuxNap' {
     New-Item -ItemType Directory $env:TUXNAP_HOME -Force | Out-Null
     Set-Content (Join-Path $env:TUXNAP_HOME 'nap.json') '{ "since'
@@ -242,6 +298,22 @@ Test 'a simulation sends nothing to Discord, a real nap does' {
 Test 'only the address of a Discord webhook is accepted' {
     Equal 'True' (Test-DiscordWebhook 'https://discord.com/api/webhooks/123/abc')
     foreach ($bad in '', 'http://discord.com/api/webhooks/1/a', 'https://discord.com.evil.example/api/webhooks/1/a', 'https://example.com/api/webhooks/1/a') { Equal 'False' (Test-DiscordWebhook $bad) }
+}
+Test 'Indonesian keeps names and numbers, and also translates the reason inside a sentence' {
+    foreach ($pair in @(
+        ,@('WSL is napping. Portal 2 has its memory now. WSL wakes up 5 minutes after you close it.', 'WSL dimatikan sementara. RAM-nya sekarang bisa dipakai Portal 2. WSL nyala lagi 5 menit setelah kamu menutupnya.')
+        ,@('Portal is running, WSL stays on. WSL is in use by: Code, WindowsTerminal.', 'Portal terbuka, WSL tetap nyala. WSL sedang dipakai oleh: Code, WindowsTerminal.')
+        ,@('WSL is in use by: Code.', 'WSL sedang dipakai oleh: Code.')
+        ,@('Portal is running. Nothing to stop: WSL is not running', 'Portal terbuka. Tidak ada yang perlu dimatikan: WSL sedang mati')
+        ,@('Simulation: Portal is running. WSL (Ubuntu) would nap now. Nothing was stopped.', 'Simulasi: Portal terbuka. WSL (Ubuntu) seharusnya dimatikan sekarang. Tidak ada yang dimatikan karena ini simulasi.')
+        ,@('A sentence nobody translated.', 'A sentence nobody translated.')
+    )) { Equal $pair[1] (Get-TuxNapText $pair[0] 'id'); Equal $pair[0] (Get-TuxNapText $pair[0] 'en') }
+}
+Test 'Discord gets the chosen language, the log stays English' {
+    $c = Active; $c.discord = Protect-Text 'https://discord.com/api/webhooks/123/abc'; $c.language = 'id'; Save-TuxNapConfig $c
+    Send-DiscordMessage 'WSL is awake' 'Everything that was running before is starting again.' | Out-Null
+    Equal 'True' ($global:Fake.discord[-1] -match 'WSL sudah nyala lagi')
+    Write-TuxNapLog 'You woke WSL'; Equal 'True' ((Get-Content (Join-Path $env:TUXNAP_HOME 'tuxnap.log') -Raw) -match 'You woke WSL')
 }
 Test 'a report has the log, but not the user name or the Discord address' {
     $c = Get-TuxNapConfig; $c.discord = Protect-Text 'https://discord.com/api/webhooks/123/abc'; $c.gameFolders = @($env:USERPROFILE); Save-TuxNapConfig $c

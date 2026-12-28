@@ -3,14 +3,22 @@
 $script:TaskName = 'TuxNap'
 $script:NameKey = 'HKCU:\Software\Classes\AppUserModelId\TuxNap'
 
-function Get-TuxNapProcess([string] $Program) {
+function Get-TuxNapProcess([string] $Program, [string] $Command = 'run') {
     $script = Join-Path $Program 'tuxnap.ps1'
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object {
-        $_.CommandLine -and $_.CommandLine.IndexOf($script, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.CommandLine -match '\srun\s*$'
+        $_.CommandLine -and $_.CommandLine.IndexOf($script, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.CommandLine -match "\s$Command\s*`$"
     }
 }
 
 function Stop-TuxNapTask([string] $Program) {
+    # The window belongs to the old files.
+    foreach ($p in @(Get-TuxNapProcess $Program 'open')) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    # Asked first, so TuxNap can take its icon away. What is still there after that is ended below.
+    try {
+        $stop = [Threading.EventWaitHandle]::OpenExisting('Local\TuxNapStop'); [void]$stop.Set(); $stop.Dispose()
+        foreach ($i in 1..16) { if (-not @(Get-TuxNapProcess $Program)) { break }; Start-Sleep -Milliseconds 500 }
+    }
+    catch { Write-Verbose 'TuxNap is not running' }
     if (Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $script:TaskName }
     # Stopping the task only ends the hidden window. The script inside it has to be ended as well.
     foreach ($p in @(Get-TuxNapProcess $Program)) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -66,6 +74,22 @@ function Remove-UserPath([string] $Folder) {
     $entries = @((Get-UserPath) -split ';' | Where-Object { $_ })
     if ($entries -contains $Folder) { Set-UserPath (($entries | Where-Object { $_ -ne $Folder }) -join ';') }
 }
+
+# "TuxNap" in the Start menu opens the window.
+function Get-TuxNapShortcut { Join-Path ([Environment]::GetFolderPath('Programs')) 'TuxNap.lnk' }
+
+function Add-TuxNapShortcut([string] $Program) {
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut((Get-TuxNapShortcut))
+    $link.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
+    $link.Arguments = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Program 'tuxnap.ps1')`" open"
+    $link.IconLocation = Join-Path $Program 'src\nap.ico'
+    $link.WorkingDirectory = $env:USERPROFILE
+    $link.Description = 'Lets WSL nap while a game or a heavy app is running'
+    $link.Save()
+}
+
+function Remove-TuxNapShortcut { Remove-Item -LiteralPath (Get-TuxNapShortcut) -Force -ErrorAction SilentlyContinue }
 
 # The name that Windows shows on the notifications.
 function Register-TuxNapName {

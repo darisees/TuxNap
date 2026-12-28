@@ -90,6 +90,20 @@ Stop-Process $fake
 Check 'installed: the containers are back after the game' ((Wait-For { Vm } 120) -and (Wait-For { (Running) -eq 'plain,web' } 60))
 $fake = Start-Process C:\FakeGames\FakeGame.exe -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
 Check 'installed: it naps a second time' (Wait-For { -not (Vm) } 90)
+Stop-Process $fake
+Check 'installed: the containers are back again' ((Wait-For { Vm } 120) -and (Wait-For { (Running) -eq 'plain,web' } 60))
+
+# A nap without a game. The waiting time is 30 seconds here, so 60 seconds show that it does not end by itself.
+Start-Sleep 5
+cmd.exe /c "`"$tuxnap`" nap" | Write-Host
+Check 'nap now: WSL is off' (Wait-For { -not (Vm) } 30)
+Start-Sleep 60
+Check 'nap now: WSL stays off without a game' (-not (Vm))
+cmd.exe /c "`"$tuxnap`" wake" | Write-Host
+Check 'wake now: the same containers run' ((Vm) -and (Running) -eq 'plain,web')
+Start-Sleep 5
+$fake = Start-Process C:\FakeGames\FakeGame.exe -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
+Check 'installed: a game after that makes it nap again' (Wait-For { -not (Vm) } 90)
 Get-Content "$env:LOCALAPPDATA\TuxNap\tuxnap.log" | Write-Host
 cmd.exe /c "`"$tuxnap`" uninstall"
 Check 'uninstall during a nap wakes WSL first' ((Vm) -and (Running) -eq 'plain,web')

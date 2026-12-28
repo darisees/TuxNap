@@ -28,31 +28,22 @@ In this mode TuxNap only writes down what it would do. It does not shut anything
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-5. TuxNap shows where it looks for games. Steam, Epic Games, and Riot Games are found automatically. Are your games
-   somewhere else? Choose a suggested folder by its number, or paste the path of your own folder. Press **Enter** to go
-   on.
-6. If you see a list of heavy apps, press **Enter** to skip it.
-7. When it asks "Turn it on now?", type **N** and press **Enter**.
+   The TuxNap window opens. You can always open it again from the Start menu.
 
-   ![The installation from start to finish. The suggested folder is chosen by its number, Enter skips the list of apps, and N chooses simulation mode](images/guide-install.png)
+   ![The first page of the TuxNap window. Let WSL nap is switched off](images/guide-window.png)
 
-   *Your folders and apps are different. A list is not there if TuxNap finds nothing for it.*
+   *The numbers are different on your computer.*
 
-8. Open a game, wait one minute, and close it. Try a few more games if you like.
-9. Open a **new** terminal and run:
+5. Leave **Let WSL nap** switched off. That is simulation mode.
+6. Click **Games**. Steam, Epic Games, and Riot Games are found automatically. Are your games somewhere else? Tick a
+   suggested folder, or click **Choose another folder**.
+7. Open a game, wait one minute, and close it. Try a few more games if you like.
+8. Go back to the TuxNap window and click **History**.
 
-   ```powershell
-   tuxnap log
-   ```
-
-If TuxNap detected your game, you see a line like this:
-
-```text
-2026-12-28 20:15:04 GAME_NAME is running. ...
-```
+If TuxNap detected your game, you see a line with **GAME_NAME is running**.
 
 This is usually the file name of the game, not its full title. Counter-Strike 2, for example, shows up as `cs2`. If
-your game is not in the log, its folder may be missing: run `tuxnap add-folder` and try again. Please report it in any
+your game is not in the log, its folder may be missing: add it on the page **Games** and try again. Please report it in any
 case. It is just as useful.
 
 If your antivirus shows a warning, stop and take a screenshot. Please do not turn your antivirus off.
@@ -68,11 +59,7 @@ important is running in WSL. The README lists [everything to watch out for](../R
    wsl -u root docker ps
    ```
 
-2. Close all WSL terminals, then turn TuxNap on:
-
-   ```powershell
-   tuxnap enable
-   ```
+2. Close all WSL terminals. Then open TuxNap and switch on **Let WSL nap**.
 
 3. Open a game and wait one minute. You get the notification **WSL is napping**, which means that WSL is shut down for
    now. If the game is full screen, press **Win + N** to see it.
@@ -80,16 +67,24 @@ important is running in WSL. The README lists [everything to watch out for](../R
    again.
 5. Run the command from step 1 again. You should see the same containers as before.
 
-With `tuxnap log` you can read what happened. This is a real session of Honkai: Star Rail:
+The waiting time is 5 minutes. You can change it under **Wake up by itself after**: click a number, or type your own
+under **Custom** and press **Enter**. It can be anything from 1 minute to 1 day (1440 minutes).
+
+> **Nap now works differently.** It stops WSL right away, without a game, and WSL does **not** wake up by itself. Click
+> **Wake WSL now** when you want it back.
+
+The page **History** shows what happened. `tuxnap log` shows the same in a terminal. This is a real session of Honkai:
+Star Rail:
 
 ![The log shows when WSL went to sleep and when it was awake again](images/guide-log.png)
 
-To go back to simulation mode after the test, run `tuxnap simulate`. If WSL does not come back, run `tuxnap wake`.
+To go back to simulation mode after the test, switch **Let WSL nap** off. If WSL does not come back, click **Wake WSL
+now**.
 
 ## Part 3: Discord notifications (optional)
 
-TuxNap always shows its notifications in Windows. To get them on your phone as well, connect it to Discord. You need
-TuxNap 0.2.0-beta or newer. Run `tuxnap status` to check your version.
+TuxNap always shows its notifications in Windows. To get them on your phone as well, connect it to Discord. These
+steps need TuxNap 0.4.0-beta or newer. The version is at the bottom left of the window.
 
 **Get a channel ready**
 
@@ -98,21 +93,18 @@ TuxNap 0.2.0-beta or newer. Run `tuxnap status` to check your version.
 2. Click **+** next to **Text Channels**, enter a name such as `tuxnap-alerts`, and click **Create Channel**. Skip this
    step if you already have a channel for it.
 
+**Copy the webhook URL**
+
+3. Click the server name at the top left, then open **Server Settings** > **Integrations** > **Webhooks**.
+4. Click **New Webhook**, then click the webhook you just created. Choose your channel, save if Discord asks, and click
+   **Copy Webhook URL**.
+
 **Connect TuxNap**
 
-3. Open a terminal, run this command, and **leave the terminal open**:
+5. Open TuxNap and click **Discord**.
+6. Click the box, paste with **Ctrl + V**, and click **Connect and test**. The URL is hidden on purpose.
 
-   ```powershell
-   tuxnap discord
-   ```
-
-4. Go back to Discord. Click the server name at the top left, then open **Server Settings** > **Integrations** >
-   **Webhooks**.
-5. Click **New Webhook**, then click the webhook you just created. Choose your channel, save if Discord asks, and click
-   **Copy Webhook URL**.
-6. Go back to the terminal, right-click once to paste, and press **Enter**. The URL is hidden on purpose.
-
-   ![The terminal waits for the address, and then says that the test message is in your channel](images/guide-discord.png)
+   ![The page Discord in the TuxNap window, with a box for the webhook URL and the button Connect and test](images/guide-discord.png)
 
 If it worked, the message **TuxNap is connected** appears in your channel right away. After that, you only get a message
 when something happens:
@@ -126,23 +118,18 @@ when something happens:
 
 Good to know:
 
-- Messages are only sent in active mode. If you get none, check `tuxnap status` first.
+- Messages are only sent in active mode. If you get none, check first that **Let WSL nap** is on.
 - Everyone in the channel can see which games you play and when. Use a private channel if you do not want that.
 - Do not share the webhook URL. Anyone who has it can post in your channel.
-- Do you see "That is not the address of a Discord webhook"? Then something else was pasted. Start again at step 3.
-- To turn Discord notifications off, run `tuxnap discord off`.
+- Do you see "That is not the address of a Discord webhook"? Then something else was pasted. Copy the URL again and repeat step 6.
+- To turn Discord notifications off, click **Disconnect** on the same page.
 
 ## Send your results
 
 Fill in the [test form](https://github.com/darisees/TuxNap/issues/new?template=test-result.yml), or send an email to
 [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test%20results). Please include:
 
-- your report. This command shows it and copies it, so you only have to paste it with **Ctrl + V**:
-
-  ```powershell
-  tuxnap report
-  ```
-
+- your report. Click **Copy test report** on the first page of TuxNap, then paste it with **Ctrl + V**
 - the names of the games and where you got them, such as Steam, Epic Games, or Riot Games
 - whether your antivirus showed a warning
 - if you did part 2: whether all containers came back
@@ -160,7 +147,7 @@ screenshot if you can.
 
 ## Want to uninstall TuxNap?
 
-Run this command:
+Open a terminal and run this command:
 
 ```powershell
 tuxnap uninstall
