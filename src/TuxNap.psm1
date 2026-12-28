@@ -139,6 +139,13 @@ function Get-InstalledName {
         Select-Object -ExpandProperty DisplayName -Unique
 }
 
+# Turns an answer such as "1,3" or "all" into item numbers. Anything unknown is left out.
+function ConvertFrom-Choice([string] $Answer, [int] $Count, [switch] $All) {
+    if ($All -and $Answer.Trim() -eq 'all') { return 1..$Count }
+    $number = 0
+    $Answer -split '[,\s]+' | Where-Object { [int]::TryParse($_, [ref] $number) -and $number -ge 1 -and $number -le $Count } | ForEach-Object { [int] $_ } | Select-Object -Unique
+}
+
 function Find-HeavyApp([string[]] $InstalledNames, $Catalog) {
     foreach ($app in $Catalog.apps) {
         if ($InstalledNames -match $app.installed) {

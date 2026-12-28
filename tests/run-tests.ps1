@@ -73,6 +73,12 @@ Test 'the scan finds installed heavy apps and nothing else' {
     $found = Find-HeavyApp @('Autodesk Fusion', 'MATLAB R2026a', 'Brave', 'Discord', 'AMD Adaptive SoC and FPGA Tools Vivado Design Suite 2026.1', 'Unity Hub') $catalog
     Equal 'Autodesk Fusion,MATLAB,AMD Vivado' ($found.name -join ',')
 }
+Test 'a choice accepts numbers, and "all" only where it is offered' {
+    Equal '1,3' ((ConvertFrom-Choice '1, 3,3,9,x' 4) -join ',')
+    Equal '1,2,3,4' ((ConvertFrom-Choice ' All ' 4 -All) -join ',')
+    Equal 0 @(ConvertFrom-Choice 'all' 4).Length
+    Equal 0 @(ConvertFrom-Choice '' 4 -All).Length
+}
 Test 'Steam libraries are read from the Steam file' {
     Equal 'D:\SteamLibrary\steamapps\common' (ConvertFrom-SteamLibrary "`"0`" { `"path`"  `"D:\\SteamLibrary`" }")
 }
