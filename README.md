@@ -3,20 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/darisees/TuxNap/actions/workflows/tests.yml"><img src="https://github.com/darisees/TuxNap/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
-</p>
-
-<p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#commands">Commands</a> ·
-  <a href="#before-you-turn-it-on">Before you turn it on</a> ·
-  <a href="#want-to-help">Want to help?</a>
+  <a href="#install"><img src="docs/images/btn-install.svg" alt="Install" height="40"></a>&nbsp;
+  <a href="#commands"><img src="docs/images/btn-commands.svg" alt="Commands" height="40"></a>&nbsp;
+  <a href="#before-you-turn-it-on"><img src="docs/images/btn-before.svg" alt="Before you turn it on" height="40"></a>&nbsp;
+  <a href="#want-to-help"><img src="docs/images/btn-help.svg" alt="Want to help?" height="40"></a>
 </p>
 
 WSL and Docker keep a part of your memory for as long as they run, also when you need it for something
-else. TuxNap notices
-when a game or a heavy app opens, stops your Docker containers cleanly, and shuts WSL down. A few
-minutes after you close it, WSL and the same containers are back. You do not have to do anything.
+else. TuxNap notices when a game or a heavy app opens, stops your Docker containers cleanly, and shuts WSL
+down. A few minutes after you close it, WSL and the same containers are back. You do not have to do anything.
 
 > [!NOTE]
 > **This is a beta.** It was tested on one laptop so far. If you keep important work in WSL, start with
@@ -121,7 +116,7 @@ TuxNap shuts down **all of WSL**, not only Docker. These are the situations to k
 
 | Situation | What happens | What you can do |
 |---|---|---|
-| A terminal or VS Code is connected to WSL | WSL stays on | Nothing, this is safe |
+| A terminal or VS Code is connected to WSL | WSL stays on | Nothing. VS Code itself was not tested yet |
 | A job runs in WSL **without** an open terminal, such as a download, a training run, or `tmux` | TuxNap does not see it, and **it is stopped** | Keep a terminal open, or use `tuxnap simulate` |
 | A Linux app with its own window is open | It may not be seen, and **may be closed** | Save your work first |
 | Podman, Kubernetes, or a database outside Docker runs in WSL | It is stopped together with WSL, not one by one | Use `tuxnap simulate` if that is a problem for you |
@@ -148,6 +143,8 @@ This table only lists what was seen on a real Windows, not what should work.
 | VS Code connected to WSL | | Not yet |
 | Distros other than Ubuntu | | Not yet |
 
+[![Tests](https://github.com/darisees/TuxNap/actions/workflows/tests.yml/badge.svg)](https://github.com/darisees/TuxNap/actions)
+
 The tests on GitHub Actions use a real WSL and run again on every change to the program. Rarer failures, such
 as a container that does not start again, are tested with a stand-in for WSL.
 
@@ -158,10 +155,8 @@ nothing, and you do not even need WSL.
 
 - Test guide: [English](docs/testing.md) · [Bahasa Indonesia](docs/uji-coba.md)
 - Send the result with the [test form](https://github.com/darisees/TuxNap/issues/new?template=test-result.yml),
-  in English or Indonesian. No GitHub account? Send it by [email](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test).
+  in English or Indonesian. No GitHub account? Send it to
+  [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test).
 - Something went wrong? [Report a bug](https://github.com/darisees/TuxNap/issues/new?template=bug.yml).
 - Want to change the code? Please open an issue first, so nobody works on the same thing twice. Then run
   `.\tests\run-tests.ps1` before you send a pull request. The tests never stop your real WSL.
-
-Looking for a tray icon and a settings window? [wsl-game-mode](https://github.com/lip0041/wsl-game-mode)
-solves the same problem in a different way, and asks before it shuts WSL down.
