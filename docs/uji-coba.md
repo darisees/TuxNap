@@ -126,13 +126,20 @@ Beberapa hal yang perlu kamu tahu:
 Isi [form hasil tes](https://github.com/darisees/TuxNap/issues/new?template=test-result.yml), atau kirim email ke
 [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=Hasil%20tes%20TuxNap). Yang perlu dikirim:
 
-- hasil `tuxnap log`
-- nama game dan sumbernya, misalnya Steam, Epic Games, atau Riot Games
-- antivirus yang kamu pakai, dan apakah ada peringatan
-- kalau kamu mencoba bagian 2: distro Linux yang dipakai, dan apakah semua container nyala lagi
+- laporan dari TuxNap. Command ini menampilkan sekaligus menyalin laporannya, jadi kamu tinggal paste dengan
+  **Ctrl + V**:
 
-Form di GitHub bisa dilihat semua orang, dan log berisi nama game serta jam bermain kamu. Cek dulu isinya sebelum
-dikirim.
+  ```powershell
+  tuxnap report
+  ```
+
+- nama game dan sumbernya, misalnya Steam, Epic Games, atau Riot Games
+- apakah antivirus kamu menampilkan peringatan
+- kalau kamu mencoba bagian 2: apakah semua container nyala lagi
+
+Laporannya berisi versi TuxNap dan Windows, info WSL, RAM, antivirus, dan log. Nama user Windows kamu tidak ikut
+ditampilkan. Form di GitHub bisa dilihat semua orang, dan log berisi nama game serta jam bermain kamu, jadi cek dulu
+isinya sebelum dikirim.
 
 ## Masih bingung?
 

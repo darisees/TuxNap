@@ -532,4 +532,35 @@ function Get-ComputerCheck {
     }
 }
 
+# Everything a tester has to send, as one text. The name of the Windows user is left out.
+function Get-TestReport {
+    $config = Get-TuxNapConfig
+    $check = Get-ComputerCheck
+    $os = Get-CimInstance Win32_OperatingSystem
+    $antivirus = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object displayName | Sort-Object -Unique)
+    $log = Join-Path (Get-TuxNapHome) 'tuxnap.log'
+    $lines = @(
+        "TuxNap $script:Version, mode $($config.mode), Discord $(if ($config.discord) { 'on' } else { 'off' })"
+        "Windows: $($os.Caption) $($os.Version)"
+        "Memory: $($check.totalGB) GB total, $($check.freeGB) GB free, $($check.wslGB) GB used by WSL"
+        "WSL: $(if (-not $check.wslInstalled) { 'not installed' } elseif ($check.runningDistros) { "running: $($check.runningDistros -join ', ')" } else { 'installed, not running' })"
+        "Docker: $($check.docker)"
+        "Antivirus: $(if ($antivirus) { $antivirus -join ', ' } else { 'unknown' })"
+        "Game folders: $(@(Get-GameFolder $config) -join ', ')"
+        "Heavy apps: $(@($config.apps | ForEach-Object name) -join ', ')"
+        "Ignored: $($config.ignore -join ', ')"
+        ''
+        'Log:'
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 } else { 'empty' }
+    )
+    Hide-UserName ($lines -join "`r`n") $env:USERPROFILE $env:USERNAME
+}
+
+function Hide-UserName([string] $Text, [string] $ProfilePath, [string] $Name) {
+    $Text = $Text -replace [regex]::Escape($ProfilePath), '%USERPROFILE%'
+    # Short names such as "al" would also hit parts of other words.
+    if ($Name) { $Text = $Text -replace "(?<!\w)$([regex]::Escape($Name))(?!\w)", '<user>' }
+    $Text
+}
+
 Export-ModuleMember -Function *

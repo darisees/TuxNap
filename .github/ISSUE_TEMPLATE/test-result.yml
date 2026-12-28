@@ -19,15 +19,16 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Output of "tuxnap log" / Hasil "tuxnap log"
+      label: Report / Laporan
+      description: Run "tuxnap report" and paste it here with Ctrl + V. Jalankan "tuxnap report", lalu paste di sini dengan Ctrl + V.
       render: text
     validations:
       required: true
   - type: input
     id: antivirus
     attributes:
-      label: Antivirus, and any warning / Antivirus, dan peringatan kalau ada
-      placeholder: "Microsoft Defender, no warning"
+      label: Did your antivirus show a warning? / Apakah antivirus menampilkan peringatan?
+      placeholder: "No / Tidak"
   - type: dropdown
     id: part
     attributes:
@@ -41,4 +42,4 @@ body:
     id: wsl
     attributes:
       label: Only for WSL users / Khusus pengguna WSL
-      description: Your distro, and whether all containers came back. Distro yang dipakai, dan apakah semua container nyala lagi.
+      description: Did all containers come back? Apakah semua container nyala lagi?

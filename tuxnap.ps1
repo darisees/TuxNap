@@ -15,6 +15,7 @@ Look
   tuxnap log                the last things TuxNap did, with the time
   tuxnap check              memory, WSL, and Docker on this computer
   tuxnap list               every game folder and app TuxNap reacts to
+  tuxnap report             copy all of this, to send test results or a bug
 
 Choose what TuxNap reacts to
   tuxnap scan               find installed heavy apps and choose from them
@@ -151,6 +152,14 @@ switch ($Command.ToLowerInvariant()) {
     'log' {
         $log = Join-Path (Get-TuxNapHome) 'tuxnap.log'
         if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 -Encoding UTF8 } else { Write-Host 'Nothing yet' }
+    }
+    'report' {
+        $report = Get-TestReport
+        Write-Host $report
+        Write-Host ''
+        try { Set-Clipboard -Value $report; Write-Host 'Copied. Paste it in the form or your email with Ctrl + V.' -ForegroundColor Green }
+        catch { Write-Host 'It could not be copied. Select the text above and copy it yourself.' -ForegroundColor Yellow }
+        Write-Host 'Nothing was sent. Read it first, because it shows which games you played and when.'
     }
     'discord' {
         $config = Get-TuxNapConfig

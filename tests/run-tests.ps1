@@ -243,6 +243,14 @@ Test 'only the address of a Discord webhook is accepted' {
     Equal 'True' (Test-DiscordWebhook 'https://discord.com/api/webhooks/123/abc')
     foreach ($bad in '', 'http://discord.com/api/webhooks/1/a', 'https://discord.com.evil.example/api/webhooks/1/a', 'https://example.com/api/webhooks/1/a') { Equal 'False' (Test-DiscordWebhook $bad) }
 }
+Test 'a report has the log, but not the user name or the Discord address' {
+    $c = Get-TuxNapConfig; $c.discord = Protect-Text 'https://discord.com/api/webhooks/123/abc'; $c.gameFolders = @($env:USERPROFILE); Save-TuxNapConfig $c
+    & $module { Write-TuxNapLog 'Portal is running' }
+    $report = Get-TestReport
+    Equal 'True' ($report -match 'Portal is running' -and $report -match 'Discord on' -and $report -match '%USERPROFILE%')
+    Equal 'False' ($report -match [regex]::Escape($env:USERPROFILE) -or $report -match 'webhooks' -or $report.Contains($c.discord))
+    Equal '%USERPROFILE%\x <user> also' (Hide-UserName 'C:\Users\al\x al also' 'C:\Users\al' 'al')
+}
 
 Test 'a computer without WSL never calls wsl.exe' {
     $global:Fake.installed = $false

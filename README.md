@@ -82,6 +82,7 @@ Type `tuxnap` to see this list in your terminal.
 | `tuxnap log` | The last things TuxNap did, with the time |
 | `tuxnap check` | Memory, WSL, and Docker on this computer |
 | `tuxnap list` | Every game folder and app TuxNap reacts to |
+| `tuxnap report` | Copies all of this, to send test results or report a bug. Nothing is sent by itself |
 | **Choose** | |
 | `tuxnap scan` | Finds installed heavy apps and lets you choose |
 | `tuxnap add` | Lets you choose from the programs that are open now |

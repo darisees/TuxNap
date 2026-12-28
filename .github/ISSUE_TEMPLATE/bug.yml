@@ -16,8 +16,8 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Output of "tuxnap log" and "tuxnap check" / Hasil "tuxnap log" dan "tuxnap check"
-      description: This page is public. Remove anything you do not want to share. Halaman ini bisa dilihat semua orang.
+      label: Report / Laporan
+      description: Run "tuxnap report" and paste it here with Ctrl + V. Jalankan "tuxnap report", lalu paste di sini. This page is public. Remove anything you do not want to share. Halaman ini bisa dilihat semua orang.
       render: text
     validations:
       required: true

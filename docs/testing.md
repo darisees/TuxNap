@@ -122,12 +122,19 @@ Good to know:
 Fill in the [test form](https://github.com/darisees/TuxNap/issues/new?template=test-result.yml), or send an email to
 [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test%20results). Please include:
 
-- the output of `tuxnap log`
-- the names of the games and where you got them, such as Steam, Epic Games, or Riot Games
-- your antivirus, and whether it showed a warning
-- if you did part 2: your Linux distro, and whether all containers came back
+- your report. This command shows it and copies it, so you only have to paste it with **Ctrl + V**:
 
-The form on GitHub is public, and the log shows which games you played and when. Check it before you send it.
+  ```powershell
+  tuxnap report
+  ```
+
+- the names of the games and where you got them, such as Steam, Epic Games, or Riot Games
+- whether your antivirus showed a warning
+- if you did part 2: whether all containers came back
+
+The report holds the TuxNap version, your Windows and WSL version, memory, antivirus, and the log. Your Windows user
+name is left out. The form on GitHub is public, and the log shows which games you played and when, so read it before
+you send it.
 
 ## Still stuck?
 
