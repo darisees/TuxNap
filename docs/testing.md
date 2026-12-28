@@ -40,7 +40,7 @@ In this mode TuxNap only writes down what it would do. It does not shut anything
 7. Open a game, wait one minute, and close it. Try a few more games if you like.
 8. Go back to the TuxNap window and click **History**.
 
-If TuxNap detected your game, you see a line that starts with **GAME_NAME is running**.
+If TuxNap detected your game, you see a line with **GAME_NAME is running**.
 
 This is usually the file name of the game, not its full title. Counter-Strike 2, for example, shows up as `cs2`. If
 your game is not in the log, its folder may be missing: add it on the page **Games** and try again. Please report it in any

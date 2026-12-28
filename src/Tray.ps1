@@ -35,7 +35,9 @@ function Update-Tray([switch] $Fresh) {
     $text = "TuxNap: $($view.title)"
     # Windows does not accept more than 63 characters here.
     $tray.Text = $text.Substring(0, [math]::Min(63, $text.Length))
-    $switch.Text = if ($script:task) { 'Working on it ...' } elseif ($view.napping) { 'Wake WSL now' } else { 'Nap now' }
+    $open.Text = $view.menu['Open TuxNap']; $simulate.Text = $view.menu['Only simulate']
+    $exit.Text = $view.menu[$(if ($exit.Enabled) { 'Exit' } else { 'Stopping ...' })]
+    $switch.Text = $view.menu[$(if ($script:task) { 'Working on it ...' } elseif ($view.napping) { 'Wake WSL now' } else { 'Nap now' })]
     $switch.Enabled = -not $script:task -and ($view.napping -or $view.running)
     $simulate.Checked = $view.mode -ne 'active'
 }
@@ -48,7 +50,7 @@ $switch.add_Click({
     Use-Program
     $wake = (Get-TuxNapView).napping
     if (-not $wake) {
-        $answer = [Windows.Forms.MessageBox]::Show('Everything in WSL stops, and it does not wake up by itself. Click "Wake WSL now" when you want it back. Save your work first. Stop WSL now?', 'TuxNap', 'YesNo', 'Warning', 'Button2')
+        $answer = [Windows.Forms.MessageBox]::Show((Get-TuxNapText 'Everything in WSL stops, and it does not wake up by itself. Click "Wake WSL now" when you want it back. Save your work first. Stop WSL now?'), 'TuxNap', 'YesNo', 'Warning', 'Button2')
         if ($answer -ne 'Yes') { return }
     }
     $script:task = Start-TuxNapCommand $(if ($wake) { 'wake' } else { 'nap' })
@@ -61,7 +63,7 @@ $simulate.add_Click({
     Save-TuxNapConfig $config
     Update-Tray -Fresh
 })
-$exit.add_Click({ Use-Program; Stop-Watcher | Out-Null; $exit.Enabled = $false; $exit.Text = 'Stopping ...' })
+$exit.add_Click({ Use-Program; Stop-Watcher | Out-Null; $exit.Enabled = $false; Update-Tray })
 $menu.add_Opening({ try { Update-Tray } catch { Write-Verbose "$_" } })
 
 $timer = New-Object Windows.Forms.Timer

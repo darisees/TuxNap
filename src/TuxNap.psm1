@@ -52,6 +52,7 @@ function Get-TuxNapConfig {
         gameFolders = @()        # extra folders, next to Steam, Epic Games, and Riot Games
         apps = @()               # heavy apps chosen by the user: name + processes
         ignore = @()             # programs that never count, even in a game folder
+        language = 'en'          # en or id, for the window, the icon, and the notifications
         discord = ''             # webhook address, encrypted for this Windows user
     }
     $saved = Read-JsonFile (Join-Path (Get-TuxNapHome) 'config.json')
@@ -67,6 +68,48 @@ function Get-TuxNapConfig {
 }
 
 function Save-TuxNapConfig($Config) { Write-JsonFile (Join-Path (Get-TuxNapHome) 'config.json') $Config }
+
+# --- Language -----------------------------------------------------------------------------
+# The program speaks English inside, also in the log and in the terminal. id.json holds the same sentences in
+# Indonesian, and {0} stands for a name or a number. A sentence that is not in the file stays English.
+
+$script:Exact = $null
+function Initialize-Translation {
+    $script:Exact = New-Object 'Collections.Generic.Dictionary[string,string]'
+    $script:Patterns = @()
+    foreach ($p in (Read-JsonFile (Join-Path $PSScriptRoot 'id.json')).PSObject.Properties) {
+        if ($p.Name -notmatch '\{\d\}') { $script:Exact[$p.Name] = $p.Value; continue }
+        $regex = '^' + ([regex]::Escape($p.Name) -replace '\\\{(\d)}', '(?<a$1>.+?)') + '$'
+        $script:Patterns += [pscustomobject]@{ length = $p.Name.Length; regex = New-Object regex $regex, 'Singleline'; text = $p.Value }
+    }
+    # The most precise one first.
+    $script:Patterns = @($script:Patterns | Sort-Object length -Descending)
+}
+
+# Returns nothing for a sentence that is not known.
+function Find-Translation([string] $Text) {
+    if ($script:Exact.ContainsKey($Text)) { return $script:Exact[$Text] }
+    foreach ($p in $script:Patterns) {
+        $m = $p.regex.Match($Text)
+        if (-not $m.Success) { continue }
+        # What was filled in can be a sentence too, such as a reason.
+        return [regex]::Replace($p.text, '\{(\d)\}', { param($n) $v = $m.Groups["a$($n.Groups[1].Value)"].Value; if ($v.Contains(' ')) { Get-TuxNapText $v 'id' } else { $v } })
+    }
+}
+
+function Get-TuxNapText([string] $Text, [string] $Language = (Get-TuxNapConfig).language) {
+    if ($Language -ne 'id' -or -not $Text) { return $Text }
+    if (-not $script:Exact) { Initialize-Translation }
+    if ($script:Exact.ContainsKey($Text)) { return $script:Exact[$Text] }
+    # A line of the log starts with a title. The rest is looked up on its own.
+    for ($i = $Text.IndexOf('. '); $i -gt 0; $i = $Text.IndexOf('. ', $i + 1)) {
+        $first = Find-Translation $Text.Substring(0, $i)
+        if ($first) { return "$first. " + (Get-TuxNapText $Text.Substring($i + 2) 'id') }
+    }
+    $found = Find-Translation $Text
+    if (-not $found -and $Text.EndsWith('.')) { $found = Find-Translation $Text.TrimEnd('.'); if ($found) { $found += '.' } }
+    if ($found) { $found } else { $Text }
+}
 
 function Get-TuxNapCatalog { Read-JsonFile (Join-Path $PSScriptRoot 'catalog.json') }
 
@@ -103,7 +146,7 @@ function Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly)
         [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
         [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
         $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-        $xml.LoadXml((ConvertTo-ToastXml $Title $Text))
+        $xml.LoadXml((ConvertTo-ToastXml (Get-TuxNapText $Title) (Get-TuxNapText $Text)))
         $toast = New-Object Windows.UI.Notifications.ToastNotification $xml
         [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($toast)
     }
@@ -124,7 +167,7 @@ function Send-DiscordMessage([string] $Title, [string] $Text) {
     try {
         $saved = (Get-TuxNapConfig).discord
         if (-not $saved) { return }
-        $body = @{ embeds = @(@{ title = $Title; description = $Text; color = 0xFFC163 }); allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 5
+        $body = @{ embeds = @(@{ title = (Get-TuxNapText $Title); description = (Get-TuxNapText $Text); color = 0xFFC163 }); allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 5
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Invoke-RestMethod (Unprotect-Text $saved) -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 10 | Out-Null
     }
@@ -608,6 +651,7 @@ function Get-TuxNapView {
     $view = [pscustomobject]@{
         title = 'WSL is off'; short = 'It was not stopped by TuxNap'; text = 'It was not stopped by TuxNap, so it stays off until you open it.'
         napping = [bool]$state; running = $running; mode = $config.mode; watching = Test-WatcherRunning
+        language = $config.language; menu = $null
         waiting = @($state.distros.containers | Where-Object { $_ }).Count
     }
     if ($state) {
@@ -621,6 +665,9 @@ function Get-TuxNapView {
     elseif (-not (Test-WslInstalled)) { $view.title = 'WSL is not installed'; $view.short = 'There is nothing to stop'; $view.text = 'There is nothing to stop. TuxNap only writes down which games it notices.' }
     elseif ($running) { $view.title = 'WSL is running'; $view.short = 'No nap right now'; $view.text = 'TuxNap is watching for games and the heavy apps you chose.' }
     if (-not $view.watching) { $view.short = 'TuxNap is not watching for games' }
+    foreach ($name in 'title', 'short', 'text') { $view.$name = Get-TuxNapText $view.$name $config.language }
+    $view.menu = @{}
+    foreach ($label in 'Open TuxNap', 'Nap now', 'Wake WSL now', 'Working on it ...', 'Only simulate', 'Exit', 'Stopping ...') { $view.menu[$label] = Get-TuxNapText $label $config.language }
     $view
 }
 

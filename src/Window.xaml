@@ -83,7 +83,8 @@
         <RadioButton x:Name="NavHome" Tag="Home" GroupName="nav" Style="{StaticResource Nav}" Content="Home"/><RadioButton x:Name="NavGames" Tag="Games" GroupName="nav" Style="{StaticResource Nav}" Content="Games"/>
         <RadioButton x:Name="NavApps" Tag="Apps" GroupName="nav" Style="{StaticResource Nav}" Content="Heavy apps"/><RadioButton x:Name="NavDiscord" Tag="Discord" GroupName="nav" Style="{StaticResource Nav}" Content="Discord"/>
         <RadioButton x:Name="NavHistory" Tag="History" GroupName="nav" Style="{StaticResource Nav}" Content="History"/></StackPanel>
-      <TextBlock x:Name="Version" DockPanel.Dock="Bottom" Style="{StaticResource Small}" Margin="12,0"/></DockPanel></Border>
+      <TextBlock x:Name="Version" DockPanel.Dock="Bottom" Style="{StaticResource Small}" Margin="12,0"/>
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="6,0,0,10"><RadioButton x:Name="LangEN" Tag="en" GroupName="language" Style="{StaticResource Pill}" Content="EN" AutomationProperties.Name="English"/><RadioButton x:Name="LangID" Tag="id" GroupName="language" Style="{StaticResource Pill}" Content="ID" AutomationProperties.Name="Bahasa Indonesia"/></StackPanel></DockPanel></Border>
     <ScrollViewer x:Name="Scroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False"><Grid Margin="26,22,20,18">
 
       <StackPanel x:Name="Home" Visibility="Collapsed">

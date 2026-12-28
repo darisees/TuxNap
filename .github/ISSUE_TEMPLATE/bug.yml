@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Is WSL still asleep? Click "Wake WSL now" in TuxNap, or run `tuxnap wake`. To stop TuxNap from doing anything, run `tuxnap simulate`.
-        WSL belum nyala lagi? Klik "Wake WSL now" di TuxNap, atau jalankan `tuxnap wake`. Kalau ingin TuxNap berhenti bekerja sementara, jalankan `tuxnap simulate`.
+        WSL belum nyala lagi? Klik "Nyalakan WSL sekarang" di TuxNap, atau jalankan `tuxnap wake`. Kalau ingin TuxNap berhenti bekerja sementara, jalankan `tuxnap simulate`.
   - type: textarea
     id: what
     attributes:
@@ -17,7 +17,7 @@ body:
     id: log
     attributes:
       label: Report / Laporan
-      description: Click "Copy test report" in TuxNap, or run "tuxnap report", and paste it here with Ctrl + V. Klik "Copy test report" di TuxNap, atau jalankan "tuxnap report", lalu paste di sini. This page is public. Remove anything you do not want to share. Halaman ini bisa dilihat semua orang.
+      description: Click "Copy test report" in TuxNap, or run "tuxnap report", and paste it here with Ctrl + V. Klik "Salin laporan tes" di TuxNap, atau jalankan "tuxnap report", lalu paste di sini. This page is public. Remove anything you do not want to share. Halaman ini bisa dilihat semua orang.
       render: text
     validations:
       required: true

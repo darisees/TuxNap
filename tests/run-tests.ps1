@@ -278,6 +278,22 @@ Test 'only the address of a Discord webhook is accepted' {
     Equal 'True' (Test-DiscordWebhook 'https://discord.com/api/webhooks/123/abc')
     foreach ($bad in '', 'http://discord.com/api/webhooks/1/a', 'https://discord.com.evil.example/api/webhooks/1/a', 'https://example.com/api/webhooks/1/a') { Equal 'False' (Test-DiscordWebhook $bad) }
 }
+Test 'Indonesian keeps names and numbers, and also translates the reason inside a sentence' {
+    foreach ($pair in @(
+        ,@('WSL is napping. Portal 2 has its memory now. WSL wakes up 5 minutes after you close it.', 'WSL dimatikan sementara. RAM-nya sekarang bisa dipakai Portal 2. WSL nyala lagi 5 menit setelah kamu menutupnya.')
+        ,@('Portal is running, WSL stays on. WSL is in use by: Code, WindowsTerminal.', 'Portal terbuka, WSL tetap nyala. WSL sedang dipakai oleh: Code, WindowsTerminal.')
+        ,@('WSL is in use by: Code.', 'WSL sedang dipakai oleh: Code.')
+        ,@('Portal is running. Nothing to stop: WSL is not running', 'Portal terbuka. Tidak ada yang perlu dimatikan: WSL sedang mati')
+        ,@('Simulation: Portal is running. WSL (Ubuntu) would nap now. Nothing was stopped.', 'Simulasi: Portal terbuka. WSL (Ubuntu) seharusnya dimatikan sekarang. Tidak ada yang dimatikan karena ini simulasi.')
+        ,@('A sentence nobody translated.', 'A sentence nobody translated.')
+    )) { Equal $pair[1] (Get-TuxNapText $pair[0] 'id'); Equal $pair[0] (Get-TuxNapText $pair[0] 'en') }
+}
+Test 'Discord gets the chosen language, the log stays English' {
+    $c = Active; $c.discord = Protect-Text 'https://discord.com/api/webhooks/123/abc'; $c.language = 'id'; Save-TuxNapConfig $c
+    Send-DiscordMessage 'WSL is awake' 'Everything that was running before is starting again.' | Out-Null
+    Equal 'True' ($global:Fake.discord[-1] -match 'WSL sudah nyala lagi')
+    Write-TuxNapLog 'You woke WSL'; Equal 'True' ((Get-Content (Join-Path $env:TUXNAP_HOME 'tuxnap.log') -Raw) -match 'You woke WSL')
+}
 Test 'a report has the log, but not the user name or the Discord address' {
     $c = Get-TuxNapConfig; $c.discord = Protect-Text 'https://discord.com/api/webhooks/123/abc'; $c.gameFolders = @($env:USERPROFILE); Save-TuxNapConfig $c
     & $module { Write-TuxNapLog 'Portal is running' }

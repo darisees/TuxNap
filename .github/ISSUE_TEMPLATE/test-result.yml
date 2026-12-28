@@ -20,7 +20,7 @@ body:
     id: log
     attributes:
       label: Report / Laporan
-      description: Click "Copy test report" in TuxNap, or run "tuxnap report", and paste it here with Ctrl + V. Klik "Copy test report" di TuxNap, atau jalankan "tuxnap report", lalu paste di sini dengan Ctrl + V.
+      description: Click "Copy test report" in TuxNap, or run "tuxnap report", and paste it here with Ctrl + V. Klik "Salin laporan tes" di TuxNap, atau jalankan "tuxnap report", lalu paste di sini dengan Ctrl + V.
       render: text
     validations:
       required: true

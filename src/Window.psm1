@@ -5,7 +5,10 @@ $ErrorActionPreference = 'Stop'
 $script:ui = @{}          # every named element of Window.xaml
 $script:handlers = @{}
 $script:jobs = @()
-$script:guide = 'https://github.com/darisees/TuxNap/blob/main/docs/testing.md#part-3-discord-notifications-optional'
+$script:guide = @{
+    en = 'https://github.com/darisees/TuxNap/blob/main/docs/testing.md#part-3-discord-notifications-optional'
+    id = 'https://github.com/darisees/TuxNap/blob/main/docs/uji-coba.md#bagian-3-notifikasi-discord-opsional'
+}
 
 function New-TuxNapWindow {
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
@@ -22,7 +25,10 @@ function New-TuxNapWindow {
     $icon = New-Object Windows.Media.Imaging.BitmapImage
     $icon.BeginInit(); $icon.CacheOption = 'OnLoad'; $icon.UriSource = [Uri](Join-Path $PSScriptRoot 'nap.ico'); $icon.EndInit()
     $window.Icon = $icon; $ui.Logo.Source = $icon
-    $ui.Version.Text = "Version $(Get-TuxNapVersion)"
+    $ui.Version.Text = "TuxNap $(Get-TuxNapVersion)"
+    $script:labels = @(Get-Label $window)
+    foreach ($code in 'EN', 'ID') { Add-Handler $ui["Lang$code"] 'Click' { param($s) Set-Setting 'language' $s.Tag; Set-WindowLanguage $s.Tag; Show-Page $script:page } }
+    Set-WindowLanguage (Get-TuxNapConfig).language
 
     Add-Handler $ui.Close 'Click' { $ui.Window.Close() }
     Add-Handler $ui.Minimize 'Click' { $ui.Window.WindowState = 'Minimized' }
@@ -41,13 +47,13 @@ function New-TuxNapWindow {
     Add-Handler $ui.AddFolder 'Click' {
         Add-Type -AssemblyName System.Windows.Forms
         $dialog = New-Object Windows.Forms.FolderBrowserDialog
-        $dialog.Description = 'Choose a folder that only holds games'; $dialog.ShowNewFolderButton = $false
+        $dialog.Description = T 'Choose a folder that only holds games'; $dialog.ShowNewFolderButton = $false
         try { if ($dialog.ShowDialog() -eq 'OK') { Add-Folder $dialog.SelectedPath } } finally { $dialog.Dispose() }
     }
     Add-Handler $ui.AddApp 'Click' { Show-OpenApp }
     Add-Handler $ui.AddFile 'Click' {
         $dialog = New-Object Microsoft.Win32.OpenFileDialog
-        $dialog.Filter = 'Programs (*.exe)|*.exe'; $dialog.Title = 'Choose the program'
+        $dialog.Filter = 'Programs (*.exe)|*.exe'; $dialog.Title = T 'Choose the program'
         if ($dialog.ShowDialog($ui.Window)) { $file = [IO.Path]::GetFileName($dialog.FileName); Set-App ($file -replace '\.exe$') @($file) $true; Show-Page 'Apps' }
     }
 
@@ -65,9 +71,30 @@ function New-TuxNapWindow {
             param($problem) Show-Message $(if ($problem) { "Discord did not accept it: $problem" } else { 'Sent. It is in your channel now.' })
         }
     }
-    Add-Handler $ui.Guide 'Click' { Start-Process $script:guide }
+    Add-Handler $ui.Guide 'Click' { Start-Process $script:guide[$script:language] }
     $ui.NavHome.IsChecked = $true
     $window
+}
+
+# --- Language -----------------------------------------------------------------------------
+
+function T([string] $Text) { Get-TuxNapText $Text $script:language }
+
+# Every fixed text of Window.xaml, so it can be replaced as often as the language changes.
+function Get-Label($Element) {
+    if ($Element -is [Windows.Controls.TextBlock] -and $Element.Text) { [pscustomobject]@{ element = $Element; property = [Windows.Controls.TextBlock]::TextProperty; text = $Element.Text } }
+    if ($Element -is [Windows.Controls.ContentControl] -and $Element.Content -is [string]) { [pscustomobject]@{ element = $Element; property = [Windows.Controls.ContentControl]::ContentProperty; text = $Element.Content } }
+    if ($Element.ToolTip -is [string]) { [pscustomobject]@{ element = $Element; property = [Windows.FrameworkElement]::ToolTipProperty; text = $Element.ToolTip } }
+    $name = [Windows.Automation.AutomationProperties]::GetName($Element)
+    if ($name) { [pscustomobject]@{ element = $Element; property = [Windows.Automation.AutomationProperties]::NameProperty; text = $name } }
+    foreach ($child in [Windows.LogicalTreeHelper]::GetChildren($Element)) { if ($child -is [Windows.FrameworkElement]) { Get-Label $child } }
+}
+
+function Set-WindowLanguage([string] $Language) {
+    $script:language = $Language
+    foreach ($label in $script:labels) { $label.element.SetValue($label.property, (T $label.text)) }
+    $ui.LangEN.IsChecked = $Language -ne 'id'; $ui.LangID.IsChecked = $Language -eq 'id'
+    $ui.Minutes.Tag = $null; $script:counted = ''; $ui.Message.Visibility = 'Collapsed'
 }
 
 # --- Small helpers ------------------------------------------------------------------------
@@ -82,6 +109,7 @@ function Invoke-Handler($Element, [string] $Event, $Details) {
 }
 
 function Show-Message([string] $Text) {
+    $Text = T $Text
     $ui.MessageText.Text = $Text; $ui.Message.Visibility = 'Visible'
     $script:messageUntil = (Get-Date).AddSeconds([math]::Max(5, $Text.Length / 14))
 }
@@ -123,7 +151,7 @@ function Update-Window {
 
 function New-Text([string] $Text, [string] $Style) {
     $t = New-Object Windows.Controls.TextBlock
-    $t.Text = $Text; $t.TextWrapping = 'Wrap'; $t.VerticalAlignment = 'Center'
+    $t.Text = T $Text; $t.TextWrapping = 'Wrap'; $t.VerticalAlignment = 'Center'
     if ($Style) { $t.Style = $ui.Window.FindResource($Style) }
     $t
 }
@@ -158,6 +186,7 @@ function New-Choice([string] $Kind, [string] $Text, [bool] $Checked, $Tag, [scri
 
 function Show-Page([string] $Name) {
     foreach ($page in 'Home', 'Games', 'Apps', 'Discord', 'History') { $ui[$page].Visibility = if ($page -eq $Name) { 'Visible' } else { 'Collapsed' } }
+    $script:page = $Name
     $ui.Scroll.ScrollToTop()
     & "Update-$Name"
 }
@@ -181,7 +210,7 @@ function Update-Home {
     $ui.Free.Text = ((Get-CimInstance Win32_OperatingSystem -Property FreePhysicalMemory).FreePhysicalMemory / 1MB).ToString('0.0', $culture) + ' GB'
     $ui.Uses.Text = ((Get-WslProcess | ForEach-Object WorkingSet64 | Measure-Object -Sum).Sum / 1GB).ToString('0.0', $culture) + ' GB'
 
-    $ui.CountLabel.Text = if ($view.napping) { 'Containers waiting' } else { 'Containers running' }
+    $ui.CountLabel.Text = T $(if ($view.napping) { 'Containers waiting' } else { 'Containers running' })
     if ($view.napping -or -not $view.running) { $ui.Count.Text = "$($view.waiting)"; $script:counted = '' }
     elseif ($script:counted -ne $view.title -and -not $busy) {
         # Asked once, not on every refresh, because each question starts wsl.exe.
@@ -189,7 +218,7 @@ function Update-Home {
         Start-Question 'Get-ContainerCount' '' { param($count) if (-not (Get-TuxNapView).napping) { $ui.Count.Text = if ($null -eq $count) { '-' } else { "$count" } } }
     }
     $ui.Mode.IsChecked = $view.mode -eq 'active'
-    $ui.ModeText.Text = if ($view.mode -eq 'active') { 'WSL stops when a game or a chosen app opens. Save your work in WSL first.' } else { 'Off, so nothing is stopped yet. Check Games and Heavy apps first, and then switch this on.' }
+    $ui.ModeText.Text = T $(if ($view.mode -eq 'active') { 'WSL stops when a game or a chosen app opens. Save your work in WSL first.' } else { 'Off, so nothing is stopped yet. Check Games and Heavy apps first, and then switch this on.' })
     $ui.Wake.Visibility = if ($view.napping) { 'Visible' } else { 'Collapsed' }
     $ui.Nap.Visibility = if (-not $view.napping -and $view.running) { 'Visible' } else { 'Collapsed' }
     $ui.NapHint.Visibility = $ui.Nap.Visibility
@@ -202,7 +231,7 @@ function Update-Home {
         foreach ($m in 2, 5, 10, 30) {
             $pill = New-Object Windows.Controls.RadioButton
             $pill.Name = 'Minute'; $pill.GroupName = 'minutes'; $pill.Content = "$m"; $pill.Tag = $m; $pill.Style = $ui.Window.FindResource('Pill'); $pill.IsChecked = $m -eq $minutes
-            [Windows.Automation.AutomationProperties]::SetName($pill, "$m minutes")
+            [Windows.Automation.AutomationProperties]::SetName($pill, (T "$m minutes"))
             Add-Handler $pill 'Click' { param($s) Set-Setting 'wakeAfterMinutes' $s.Tag; Update-Home }
             [void]$ui.Minutes.Children.Add($pill)
         }
@@ -231,7 +260,7 @@ function Update-Games {
         Add-Row $ui.Folders $box $(if ($config.gameFolders -notcontains $folder) { 'suggested' })
     }
     if (-not $script:folders) { Add-Row $ui.Folders (New-Text 'None yet. Games in another place are only noticed after you choose their folder.' 'Small') }
-    $ui.Known.Text = "Noticed in any folder: $((Get-TuxNapCatalog).games.name -join ', ')."
+    $ui.Known.Text = T "Noticed in any folder: $((Get-TuxNapCatalog).games.name -join ', ')."
 }
 
 function Add-Folder([string] $Path) {
@@ -269,7 +298,7 @@ function Show-OpenApp {
 
 function Update-Discord {
     $on = [bool](Get-TuxNapConfig).discord
-    $ui.DiscordText.Text = if ($on) { 'Connected. The notifications also go to your channel.' } else { 'Optional. Get the notifications on your phone too.' }
+    $ui.DiscordText.Text = T $(if ($on) { 'Connected. The notifications also go to your channel.' } else { 'Optional. Get the notifications on your phone too.' })
     foreach ($name in 'DiscordInput', 'Connect', 'Guide') { $ui[$name].Visibility = if ($on) { 'Collapsed' } else { 'Visible' } }
     foreach ($name in 'Disconnect', 'SendTest') { $ui[$name].Visibility = if ($on) { 'Visible' } else { 'Collapsed' } }
 }

@@ -92,6 +92,19 @@ try {
     $all = Get-TuxNapConfig
     Check 'the other settings were not changed on the way' ($all.mode -eq 'active' -and $all.wakeAfterMinutes -eq 10 -and $all.gameFolders -contains $games)
 
+    # Indonesian. A text that is not in id.json would stay English.
+    Click (Item 'LangID')
+    Check 'the language is saved' ((Get-TuxNapConfig).language -eq 'id')
+    $same = 'TuxNap', 'Discord', '...', 'EN', 'ID', 'English', 'Bahasa Indonesia', "TuxNap $(Get-TuxNapVersion)", [string][char]0xE8BB, [string][char]0xE921
+    $english = @(& (Get-Module Window) { $script:labels } | Where-Object { $same -notcontains $_.text -and (Get-TuxNapText $_.text 'id') -ceq $_.text } | ForEach-Object text)
+    Check "every label has a translation$(if ($english) { ": $($english -join ' | ')" })" (-not $english)
+    foreach ($page in 'Home', 'Games', 'Apps', 'Discord', 'History') { (Item "Nav$page").IsChecked = $true; Picture "id-$($page.ToLower())" }
+    Check 'the history is translated too' ((Item 'Lines').Children[0].Children[1].Text -eq 'Portal terbuka. WSL akan dimatikan')
+    Add-Folder 'C:\'
+    Check 'messages are translated' ((Item 'MessageText').Text -match '^Pilih folder yang isinya hanya game, bukan C:')
+    Click (Item 'LangEN')
+    Check 'and back to English' ((Item 'Nap').Content -eq 'Nap now' -and (Get-TuxNapConfig).language -eq 'en')
+
     # A nap, as the window sees it. "you" is a nap that was asked for.
     & (Get-Module TuxNap) { Write-JsonFile (Join-Path (Get-TuxNapHome) 'nap.json') ([pscustomobject]@{ since = '2026-12-28T12:56:43'; because = 'Portal'; manual = $false; distros = @([pscustomobject]@{ name = 'Ubuntu'; user = ''; containers = @('a', 'b', 'c') }) }) }
     (Item 'NavHome').IsChecked = $true; Wait 0.5
@@ -108,6 +121,8 @@ try {
     Check 'the menu follows the end of the nap' ($switch.Text -eq 'Nap now' -and -not $simulate.Checked)
     $simulate.PerformClick()
     Check 'the menu can switch to simulation' ((Get-TuxNapConfig).mode -eq 'simulate' -and $simulate.Checked)
+    $c = Get-TuxNapConfig; $c.language = 'id'; Save-TuxNapConfig $c; Update-Tray -Fresh
+    Check 'the menu follows the language' ($open.Text -eq 'Buka TuxNap' -and $exit.Text -eq 'Keluar')
     if ($Pictures) {
         $menu.Show(-3000, -3000); [Windows.Forms.Application]::DoEvents()
         $b = New-Object Drawing.Bitmap $menu.Width, $menu.Height; $menu.DrawToBitmap($b, (New-Object Drawing.Rectangle 0, 0, $menu.Width, $menu.Height)); $b.Save((Join-Path $Pictures 'menu.png')); $menu.Close()

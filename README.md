@@ -76,6 +76,9 @@ Open **TuxNap** from the Start menu, or click its icon next to the clock. Window
 arrow there. The icon is a sun while WSL runs and a moon while it is off. Right-click it to let WSL nap or wake it
 right away.
 
+The window, the icon, and the notifications speak **English and Indonesian**. Click **EN** or **ID** at the bottom left
+to change it. The terminal and the log stay English.
+
 There are two ways to let WSL nap, and they end differently:
 
 | | WSL stops | WSL wakes up |
