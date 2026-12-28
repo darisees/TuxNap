@@ -138,15 +138,18 @@ This table only lists what was seen on a real Windows, not what should work.
 
 | What | Where | Result |
 |---|---|---|
-| Install, open a game, WSL naps, close it, everything is back | Laptop with Windows 11, Ubuntu, and 12 containers. Game: Magic Chess: Go Go | Works. Asleep after 15 seconds, awake in 7 seconds |
-| An open WSL session keeps WSL on | Same laptop, in simulation mode | Works |
+| Real games: WSL naps, and everything is back afterwards | Laptop with Windows 11, Ubuntu, and 12 containers | Works with Magic Chess: Go Go and Honkai: Star Rail. Asleep after 6 to 15 seconds |
+| Containers are asked to stop, not cut off, and the same ones come back | Ubuntu 24.04 with Docker on GitHub Actions | Works |
+| WSL stays on for an open session, a `--rm` container, or a Docker that does not answer | Same | Works |
+| Docker that only answers root (`sudo docker`) | Same | Works |
+| A second nap, and an uninstall while WSL is napping | Same | Works |
 | Install, update, and uninstall | A clean Windows on GitHub Actions | Works. Nothing is left behind |
-| Steam, Epic Games, and Riot Games titles | | Not yet |
+| Games from Steam, Epic Games, and Riot Games | | Not yet |
 | VS Code connected to WSL | | Not yet |
 | Distros other than Ubuntu | | Not yet |
 
-Failures, such as a container that does not stop or start, are covered by automatic tests with a stand-in
-for WSL. They run on every change.
+The tests on GitHub Actions use a real WSL and run again on every change to the program. Rarer failures, such
+as a container that does not start again, are tested with a stand-in for WSL.
 
 ## Want to help?
 
