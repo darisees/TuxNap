@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Your WSL naps while you game, and wakes up when you're done. Run it without a command for the list.
+Your PC needs the memory. WSL takes a nap. Run it without a command for the list.
 #>
 param([Parameter(Position = 0)] [string] $Command = 'help', [Parameter(Position = 1, ValueFromRemainingArguments)] [string[]] $Rest)
 

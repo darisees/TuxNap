@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/tuxnap.svg" alt="TuxNap: your WSL naps while you game, and wakes up when you're done" width="820">
+  <img src="docs/images/tuxnap.svg" alt="TuxNap: your PC needs the memory, WSL takes a nap" width="100%">
 </p>
 
 <p align="center">
@@ -13,9 +13,10 @@
   <a href="#want-to-help">Want to help?</a>
 </p>
 
-WSL and Docker keep a part of your memory for as long as they run, also while you play. TuxNap notices
+WSL and Docker keep a part of your memory for as long as they run, also when you need it for something
+else. TuxNap notices
 when a game or a heavy app opens, stops your Docker containers cleanly, and shuts WSL down. A few
-minutes after you close the game, WSL and the same containers are back. You do not have to do anything.
+minutes after you close it, WSL and the same containers are back. You do not have to do anything.
 
 > [!NOTE]
 > **This is a beta.** It was tested on one laptop so far. If you keep important work in WSL, start with
