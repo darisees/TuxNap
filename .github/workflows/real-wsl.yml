@@ -1,0 +1,20 @@
+name: Real WSL
+
+# Slower than the other tests, so it only runs when something changes that can stop WSL.
+on:
+  pull_request:
+    paths: ['src/**', '*.ps1', 'tests/test-real-wsl.ps1', '.github/workflows/real-wsl.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-wsl:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nap and wake a real Ubuntu with Docker
+        shell: powershell
+        run: .\tests\test-real-wsl.ps1
