@@ -13,6 +13,9 @@ $script:NotAGame = 'wallpaper|anticheat|install|setup|redist|crash_?(handler|rep
 
 function Get-TuxNapVersion { $script:Version }
 
+# Steam puts these next to the games. Their small helpers can run all day.
+$script:NotAGameFolder = '\\(wallpaper_engine|Steamworks Shared|SteamVR|Steam Controller Configs)\\'
+
 # --- Settings -----------------------------------------------------------------------------
 
 function Get-TuxNapHome {
@@ -143,7 +146,7 @@ function Get-GameFileName([string[]] $Folders) {
     # Windows hides the path of some protected games, so their file names are the fallback.
     if (-not $Folders) { return }
     Get-ChildItem -LiteralPath $Folders -Recurse -Depth 6 -Filter *.exe -ErrorAction SilentlyContinue |
-        Where-Object { $_.BaseName -notmatch $script:NotAGame } | Select-Object -ExpandProperty Name -Unique
+        Where-Object { $_.BaseName -notmatch $script:NotAGame -and $_.FullName -notmatch $script:NotAGameFolder } | Select-Object -ExpandProperty Name -Unique
 }
 
 function Get-InstalledName {
@@ -183,6 +186,7 @@ function Find-Trigger($Processes, [string[]] $GameFolders, [string[]] $GameFiles
             if ($entry.processes -contains $p.Name) { return [pscustomobject]@{ kind = 'app'; name = $entry.name; process = $p.Name } }
         }
         if ($base -match $script:NotAGame) { continue }
+        if ($p.ExecutablePath -match $script:NotAGameFolder) { continue }
         if ($p.ExecutablePath) {
             foreach ($folder in $GameFolders) {
                 if ($p.ExecutablePath.StartsWith($folder, 'OrdinalIgnoreCase')) {

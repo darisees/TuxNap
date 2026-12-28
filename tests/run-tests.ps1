@@ -58,6 +58,9 @@ Test 'helpers in a game folder do not count' {
         Equal '' (Find-Trigger @(Proc $n "D:\Games\X\$n") @('D:\Games\') @($n) (Get-TuxNapConfig) $catalog).name
     }
 }
+Test 'tools that Steam puts next to games do not count' {
+    Equal '' (Find-Trigger @(Proc 'winrtutil64.exe' 'D:\Steam\steamapps\common\wallpaper_engine\bin\winrtutil64.exe') @('D:\Steam\steamapps\common\') @() (Get-TuxNapConfig) $catalog).name
+}
 Test 'a folder with a similar name does not count' {
     Equal '' (Find-Trigger @(Proc 'a.exe' 'D:\GamesTools\a.exe') @('D:\Games\') @() (Get-TuxNapConfig) $catalog).name
 }

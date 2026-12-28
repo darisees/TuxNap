@@ -1,21 +1,6 @@
 <#
 .SYNOPSIS
-Your WSL naps while you game, and wakes up when you're done.
-
-  tuxnap check            show memory, WSL, and Docker on this computer
-  tuxnap scan             find installed heavy apps and choose which ones count
-  tuxnap add [name]       choose a running program, or give its file name (blender.exe)
-  tuxnap add-folder PATH  treat every program in a folder as a game
-  tuxnap remove NAME      stop reacting to an app or a folder
-  tuxnap ignore NAME      never react to a program, even in a game folder (tool.exe)
-  tuxnap list             show everything TuxNap reacts to
-  tuxnap simulate         only report what would happen (default)
-  tuxnap enable           really stop and start WSL
-  tuxnap status           show the mode, and whether WSL is napping
-  tuxnap wake             wake WSL now
-  tuxnap log              show the last things TuxNap did
-  tuxnap run              watch for games and heavy apps (the installed task does this)
-  tuxnap uninstall        remove TuxNap from this computer
+Your PC needs the memory. WSL takes a nap. Run it without a command for the list.
 #>
 param([Parameter(Position = 0)] [string] $Command = 'help', [Parameter(Position = 1, ValueFromRemainingArguments)] [string[]] $Rest)
 
@@ -23,6 +8,40 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'src\TuxNap.psm1') -Force -DisableNameChecking
 $value = ($Rest -join ' ').Trim()
 trap { Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red; exit 1 }
+
+$Help = @'
+Look
+  tuxnap status             is TuxNap on, and is WSL napping
+  tuxnap log                the last things TuxNap did, with the time
+  tuxnap check              memory, WSL, and Docker on this computer
+  tuxnap list               every game folder and app TuxNap reacts to
+
+Choose what TuxNap reacts to
+  tuxnap scan               find installed heavy apps and choose from them
+  tuxnap add                choose from the programs that are open now
+  tuxnap add blender.exe    or give the file name yourself
+  tuxnap add-folder PATH    every program in this folder counts as a game
+  tuxnap ignore tool.exe    never react to this program
+  tuxnap remove NAME        undo add, add-folder, or ignore
+
+Turn on and off
+  tuxnap enable             really stop and start WSL
+  tuxnap simulate           only report what would happen, stop nothing
+  tuxnap wake               wake WSL now, without waiting for the game to close
+  tuxnap uninstall          remove TuxNap from this computer
+'@
+
+function Show-Status {
+    $mode = (Get-TuxNapConfig).mode
+    $state = Get-NapState
+    $meaning = if ($mode -eq 'active') { 'stops WSL when a game or a chosen app opens' } else { 'only reports, stops nothing' }
+    Write-Host "TuxNap $(Get-TuxNapVersion)"
+    Write-Host "Mode: $mode ($meaning)"
+    # The task can be missing when someone runs the script from the unpacked folder.
+    $watching = try { [Threading.Mutex]::OpenExisting('Local\TuxNap').Dispose(); $true } catch { $false }
+    if (-not $watching) { Write-Host 'TuxNap is not watching for games right now. Run install.ps1, or sign in again.' -ForegroundColor Yellow }
+    if ($state) { Write-Host "WSL has been napping since $($state.since), because of $($state.because)" } else { Write-Host 'WSL is not napping' }
+}
 
 # Returns the chosen items. Enter chooses nothing, so nothing is added by accident.
 # "all" is only offered where every item is a sensible choice.
@@ -122,12 +141,7 @@ switch ($Command.ToLowerInvariant()) {
         Write-Host "Mode: $($config.mode)"
         if ($config.mode -eq 'active') { Write-Host 'WSL will now stop when a game or a chosen app starts. Unsaved work in WSL can be lost.' }
     }
-    'status' {
-        $state = Get-NapState
-        Write-Host "TuxNap $(Get-TuxNapVersion)"
-        Write-Host "Mode: $((Get-TuxNapConfig).mode)"
-        if ($state) { Write-Host "WSL has been napping since $($state.since), because of $($state.because)" } else { Write-Host 'WSL is not napping' }
-    }
+    'status' { Show-Status }
     'wake' {
         if (-not (Get-NapState)) { Write-Host 'WSL is not napping'; break }
         if (Stop-Nap) { Write-Host 'WSL and its containers are back' } else { throw 'WSL did not wake up completely. Run "tuxnap wake" again.' }
@@ -141,5 +155,10 @@ switch ($Command.ToLowerInvariant()) {
         & $script
     }
     'run' { Start-Watcher }
-    default { Get-Help $PSCommandPath | Out-String | Write-Host }
+    { $_ -in 'help', '-h', '--help', '/?' } {
+        Show-Status
+        Write-Host ''
+        Write-Host $Help
+    }
+    default { throw "Unknown command: $Command. Type tuxnap for the list." }
 }
