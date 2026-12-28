@@ -37,7 +37,7 @@ $config = Get-TuxNapConfig; $config.mode = 'active'; $config.wakeAfterMinutes = 
 $game = [pscustomobject]@{ kind = 'game'; name = 'Test game'; process = 'x.exe' }
 function State { (@(& wsl.exe --list --running --quiet) | Where-Object { $_ -match 'Ubuntu' }) -join ',' }
 
-Check 'the normal user really has no access to Docker' ((& wsl.exe -d $distro --exec docker ps 2>&1 | Out-String) -match 'permission denied')
+Check 'the normal user really has no access to Docker' ([bool]((Linux 'whoami; docker ps' 'riley') -match 'permission denied'))
 $work = Get-DistroWork $distro
 Check 'the containers are found as root' ($work.user -eq 'root' -and $work.containers.Count -eq 2 -and -not $work.problem)
 
