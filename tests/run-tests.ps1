@@ -16,7 +16,7 @@ function Equal($Expected, $Actual) {
 
 # The fake keeps the state of WSL and records every command.
 function Reset-FakeWsl {
-    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0; installed = $true; notices = @(); dockerUser = ''; dockerd = 0; autoRemove = 'false'; existing = $null }
+    $global:Fake = @{ calls = @(); running = @('Ubuntu'); containers = @('aaa', 'bbb'); connected = @(); stopCode = 0; shutdownCode = 0; startCode = 0; installed = $true; notices = @(); dockerUser = ''; dockerd = 0; autoRemove = 'false'; existing = $null; discord = @(); discordError = ''; sent = 0 }
 }
 & $module {
     function script:Invoke-Wsl([string[]] $Arguments) {
@@ -38,7 +38,11 @@ function Reset-FakeWsl {
     }
     function script:Get-WslConnection { $global:Fake.connected }
     function script:Test-WslInstalled { $global:Fake.installed }
-    function script:Send-TuxNapNotice([string] $Title, [string] $Text) { $global:Fake.notices += "$Title. $Text" }
+    function script:Invoke-RestMethod($Uri, $Method, $ContentType, $Body, $TimeoutSec) {
+        if ($global:Fake.discordError) { throw $global:Fake.discordError }
+        $global:Fake.discord += "$Uri $([Text.Encoding]::UTF8.GetString($Body))"
+    }
+    function script:Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly) { if (-not $LocalOnly) { $global:Fake.sent++ }; $global:Fake.notices += "$Title. $Text" }
     function script:Start-Sleep { }
     function script:Write-Host { }
 }
@@ -218,6 +222,34 @@ Test 'programs of Store distros count as open terminals' {
         [pscustomobject]@{ ProcessId = $x[0]; ParentProcessId = 0; Name = $x[1]; ExecutablePath = $x[2] }
     }
     Equal 'alpine,ubuntu2204' ((Get-ConnectionOwner $list @('\WindowsApps\Some.Alpine_')) -join ',')
+}
+Test 'Discord gets a message only when it is set up, and the address is not stored as text' {
+    $url = 'https://discord.com/api/webhooks/123/abc-DEF_4'
+    Equal '' (Send-DiscordMessage 'a' 'b'); Equal 0 $global:Fake.discord.Count
+    $c = Get-TuxNapConfig; $c.discord = Protect-Text $url; Save-TuxNapConfig $c
+    Equal 'False' ((Get-Content (Join-Path $env:TUXNAP_HOME 'config.json') -Raw) -match 'abc-DEF_4')
+    Equal '' (Send-DiscordMessage 'WSL is napping' 'Portal has its memory now.'); Equal 1 $global:Fake.discord.Count
+    Equal 'True' ($global:Fake.discord[0].StartsWith("$url {") -and $global:Fake.discord[0] -match 'WSL is napping')
+    $global:Fake.discordError = 'no network'; Equal 'no network' (Send-DiscordMessage 'a' 'b')
+}
+Test 'a simulation sends nothing to Discord, a real nap does' {
+    Step-Watcher (New-Watcher) $game (Get-TuxNapConfig) $t
+    $global:Fake.connected = @('Code'); Step-Watcher (New-Watcher) $game (Get-TuxNapConfig) $t
+    $global:Fake.connected = @(); $global:Fake.autoRemove = 'true'; Step-Watcher (New-Watcher) $game (Get-TuxNapConfig) $t
+    Equal 3 $global:Fake.notices.Count; Equal 0 $global:Fake.sent
+    $global:Fake.autoRemove = 'false'; Step-Watcher (New-Watcher) $game (Active) $t; Equal 1 $global:Fake.sent
+}
+Test 'only the address of a Discord webhook is accepted' {
+    Equal 'True' (Test-DiscordWebhook 'https://discord.com/api/webhooks/123/abc')
+    foreach ($bad in '', 'http://discord.com/api/webhooks/1/a', 'https://discord.com.evil.example/api/webhooks/1/a', 'https://example.com/api/webhooks/1/a') { Equal 'False' (Test-DiscordWebhook $bad) }
+}
+Test 'a report has the log, but not the user name or the Discord address' {
+    $c = Get-TuxNapConfig; $c.discord = Protect-Text 'https://discord.com/api/webhooks/123/abc'; $c.gameFolders = @($env:USERPROFILE); Save-TuxNapConfig $c
+    & $module { Write-TuxNapLog 'Portal is running' }
+    $report = Get-TestReport
+    Equal 'True' ($report -match 'Portal is running' -and $report -match 'Discord on' -and $report -match '%USERPROFILE%')
+    Equal 'False' ($report -match [regex]::Escape($env:USERPROFILE) -or $report -match 'webhooks' -or $report.Contains($c.discord))
+    Equal '%USERPROFILE%\x <user> also' (Hide-UserName 'C:\Users\al\x al also' 'C:\Users\al' 'al')
 }
 
 Test 'a computer without WSL never calls wsl.exe' {

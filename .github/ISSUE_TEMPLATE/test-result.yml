@@ -1,5 +1,5 @@
 name: Test result / Hasil uji coba
-description: Tell which games were recognised. Ceritakan game apa saja yang dikenali.
+description: Tell which games were recognised. Ceritakan game apa saja yang terdeteksi.
 title: "Test: "
 labels: [test result]
 body:
@@ -12,33 +12,34 @@ body:
     id: games
     attributes:
       label: Games and apps / Game dan aplikasi
-      description: Name, where it comes from, and whether TuxNap noticed it. Nama, asalnya, dan apakah dikenali TuxNap.
+      description: Name, where it comes from, and whether TuxNap detected it. Nama, sumbernya, dan apakah terdeteksi TuxNap.
       placeholder: "Counter-Strike 2, Steam, yes"
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: Output of "tuxnap log" / Hasil "tuxnap log"
+      label: Report / Laporan
+      description: Run "tuxnap report" and paste it here with Ctrl + V. Jalankan "tuxnap report", lalu paste di sini dengan Ctrl + V.
       render: text
     validations:
       required: true
   - type: input
     id: antivirus
     attributes:
-      label: Antivirus, and any warning / Antivirus, dan peringatan kalau ada
-      placeholder: "Microsoft Defender, no warning"
+      label: Did your antivirus show a warning? / Apakah antivirus menampilkan peringatan?
+      placeholder: "No / Tidak"
   - type: dropdown
     id: part
     attributes:
       label: What did you test? / Apa yang kamu tes?
       options:
-        - Simulation only / Hanya simulasi
-        - A real nap with WSL / Tidur sungguhan dengan WSL
+        - Simulation mode / Mode simulasi
+        - Active mode with WSL / Mode aktif dengan WSL
     validations:
       required: true
   - type: textarea
     id: wsl
     attributes:
-      label: Only with WSL / Hanya kalau memakai WSL
-      description: Your distro, and whether the same containers came back. Distro kamu, dan apakah container yang sama kembali.
+      label: Only for WSL users / Khusus pengguna WSL
+      description: Did all containers come back? Apakah semua container nyala lagi?

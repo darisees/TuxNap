@@ -3,7 +3,7 @@
 # program's memory, and it never needs administrator rights.
 
 $env:WSL_UTF8 = 1
-$script:Version = '0.1.0-beta'
+$script:Version = '0.2.0-beta'
 
 # A failed question to Windows must never look like the answer "nothing is running".
 $ErrorActionPreference = 'Stop'
@@ -45,6 +45,7 @@ function Get-TuxNapConfig {
         gameFolders = @()        # extra folders, next to Steam, Epic Games, and Riot Games
         apps = @()               # heavy apps chosen by the user: name + processes
         ignore = @()             # programs that never count, even in a game folder
+        discord = ''             # webhook address, encrypted for this Windows user
     }
     $saved = Read-JsonFile (Join-Path (Get-TuxNapHome) 'config.json')
     if ($saved) {
@@ -80,8 +81,12 @@ function Write-TuxNapLog([string] $Message) {
 
 # A Windows notification next to the log line. Notifications are a courtesy: if Windows refuses
 # one, for example because of Do Not Disturb, the log still has it.
-function Send-TuxNapNotice([string] $Title, [string] $Text) {
+function Send-TuxNapNotice([string] $Title, [string] $Text, [switch] $LocalOnly) {
     Write-TuxNapLog "$Title. $Text"
+    if (-not $LocalOnly) {
+        $problem = Send-DiscordMessage $Title $Text
+        if ($problem) { Write-TuxNapLog "Discord message not sent: $problem" }
+    }
     try {
         # The installer registers the name TuxNap. Without it, the notification comes from PowerShell.
         $id = 'TuxNap'
@@ -96,6 +101,27 @@ function Send-TuxNapNotice([string] $Title, [string] $Text) {
         [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($toast)
     }
     catch { Write-TuxNapLog "Notification not shown: $($_.Exception.Message)" }
+}
+
+# --- Discord, only when the user sets it up -------------------------------------------------
+
+function Test-DiscordWebhook([string] $Url) { $Url -match '^https://((ptb|canary)\.)?discord(app)?\.com/api/webhooks/\d+/[\w-]+$' }
+
+# Anyone with the address can post in the channel, so it is not kept as plain text. Windows can only
+# decrypt it for the same user on the same computer.
+function Protect-Text([string] $Text) { ConvertTo-SecureString $Text -AsPlainText -Force | ConvertFrom-SecureString }
+function Unprotect-Text([string] $Text) { (New-Object Management.Automation.PSCredential 'x', (ConvertTo-SecureString $Text)).GetNetworkCredential().Password }
+
+# Returns nothing when it worked or is not set up, and otherwise what went wrong.
+function Send-DiscordMessage([string] $Title, [string] $Text) {
+    try {
+        $saved = (Get-TuxNapConfig).discord
+        if (-not $saved) { return }
+        $body = @{ embeds = @(@{ title = $Title; description = $Text; color = 0xFFC163 }); allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 5
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-RestMethod (Unprotect-Text $saved) -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 10 | Out-Null
+    }
+    catch { $_.Exception.Message }
 }
 
 function ConvertTo-ToastXml([string] $Title, [string] $Text) {
@@ -386,6 +412,7 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
         # After a failed nap, wait until the program is closed. Trying again and again would
         # stop and start the containers in a loop.
         if ($Watcher.napping -or $Watcher.handled -eq 'failed') { return }
+        $simulated = $Config.mode -ne 'active'
         $plan = Get-NapPlan
         # The same situation is reported once, not on every check.
         $situation = "$($Trigger.name)|$($plan.action)|$($plan.reason)"
@@ -396,19 +423,19 @@ function Step-Watcher($Watcher, $Trigger, $Config, [datetime] $Now) {
             if ($repeated) { return }
             # WSL that is off anyway is not worth a notification.
             if ($plan.action -eq 'off') { Write-TuxNapLog "$($Trigger.name) is running. Nothing to stop: $($plan.reason)" }
-            else { Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($plan.reason)." }
+            else { Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($plan.reason)." -LocalOnly:$simulated }
             return
         }
         if ($repeated) { return }
         $work = @($plan.distros | ForEach-Object { Get-DistroWork $_ })
         $problem = @($work.problem | Where-Object { $_ })
         if ($problem) {
-            Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($problem -join '. ')."
+            Send-TuxNapNotice "$($Trigger.name) is running, WSL stays on" "$($problem -join '. ')." -LocalOnly:$simulated
             $Watcher.handled = 'failed'
             return
         }
-        if ($Config.mode -ne 'active') {
-            Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped."
+        if ($simulated) {
+            Send-TuxNapNotice "Simulation: $($Trigger.name) is running" "WSL ($($plan.distros -join ', ')) would nap now. Nothing was stopped." -LocalOnly
             return
         }
         Write-TuxNapLog "$($Trigger.name) is running. WSL takes a nap"
@@ -503,6 +530,37 @@ function Get-ComputerCheck {
         wslLimit = Get-WslSetting $text 'memory'
         docker = $docker
     }
+}
+
+# Everything a tester has to send, as one text. The name of the Windows user is left out.
+function Get-TestReport {
+    $config = Get-TuxNapConfig
+    $check = Get-ComputerCheck
+    $os = Get-CimInstance Win32_OperatingSystem
+    $antivirus = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object displayName | Sort-Object -Unique)
+    $log = Join-Path (Get-TuxNapHome) 'tuxnap.log'
+    $lines = @(
+        "TuxNap $script:Version, mode $($config.mode), Discord $(if ($config.discord) { 'on' } else { 'off' })"
+        "Windows: $($os.Caption) $($os.Version)"
+        "Memory: $($check.totalGB) GB total, $($check.freeGB) GB free, $($check.wslGB) GB used by WSL"
+        "WSL: $(if (-not $check.wslInstalled) { 'not installed' } elseif ($check.runningDistros) { "running: $($check.runningDistros -join ', ')" } else { 'installed, not running' })"
+        "Docker: $($check.docker)"
+        "Antivirus: $(if ($antivirus) { $antivirus -join ', ' } else { 'unknown' })"
+        "Game folders: $(@(Get-GameFolder $config) -join ', ')"
+        "Heavy apps: $(@($config.apps | ForEach-Object name) -join ', ')"
+        "Ignored: $($config.ignore -join ', ')"
+        ''
+        'Log:'
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 } else { 'empty' }
+    )
+    Hide-UserName ($lines -join "`r`n") $env:USERPROFILE $env:USERNAME
+}
+
+function Hide-UserName([string] $Text, [string] $ProfilePath, [string] $Name) {
+    $Text = $Text -replace [regex]::Escape($ProfilePath), '%USERPROFILE%'
+    # Short names such as "al" would also hit parts of other words.
+    if ($Name) { $Text = $Text -replace "(?<!\w)$([regex]::Escape($Name))(?!\w)", '<user>' }
+    $Text
 }
 
 Export-ModuleMember -Function *

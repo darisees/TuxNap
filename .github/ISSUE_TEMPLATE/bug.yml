@@ -1,12 +1,12 @@
-name: Bug / Masalah
-description: Something went wrong. Ada yang tidak berjalan semestinya.
+name: Bug / Laporkan masalah
+description: Something went wrong. Ada yang tidak berjalan dengan benar.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
         Is WSL still asleep? Run `tuxnap wake`. To stop TuxNap from doing anything, run `tuxnap simulate`.
-        WSL masih tidur? Jalankan `tuxnap wake`. Supaya TuxNap tidak melakukan apa pun, jalankan `tuxnap simulate`.
+        WSL belum nyala lagi? Jalankan `tuxnap wake`. Kalau ingin TuxNap berhenti bekerja sementara, jalankan `tuxnap simulate`.
   - type: textarea
     id: what
     attributes:
@@ -16,8 +16,8 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Output of "tuxnap log" and "tuxnap check" / Hasil "tuxnap log" dan "tuxnap check"
-      description: This page is public. Remove anything you do not want to share. Halaman ini bisa dilihat semua orang.
+      label: Report / Laporan
+      description: Run "tuxnap report" and paste it here with Ctrl + V. Jalankan "tuxnap report", lalu paste di sini. This page is public. Remove anything you do not want to share. Halaman ini bisa dilihat semua orang.
       render: text
     validations:
       required: true

@@ -34,4 +34,4 @@ jobs:
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME TuxNap.zip SHA256SUMS.txt --draft --prerelease --title "TuxNap $env:GITHUB_REF_NAME" --generate-notes
+        run: gh release create $env:GITHUB_REF_NAME TuxNap.zip SHA256SUMS.txt --draft --title "TuxNap $env:GITHUB_REF_NAME" --generate-notes
