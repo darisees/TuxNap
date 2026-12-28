@@ -3,7 +3,6 @@ param([string] $Source, $Shared, [switch] $NoLoop)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Import-Module (Join-Path $Source 'TuxNap.psm1') -Force -DisableNameChecking
 [Windows.Forms.Application]::EnableVisualStyles()
 
 $moon = New-Object Drawing.Icon (Join-Path $Source 'nap.ico'), ([Windows.Forms.SystemInformation]::SmallIconSize)
@@ -25,8 +24,12 @@ $tray.ContextMenuStrip = $menu
 
 $script:task = $null
 
-function Update-Tray {
-    $view = Get-TuxNapView
+# TuxNap itself puts what the icon shows in $Shared every few seconds. A second copy of the program for this
+# thread takes about 15 MB, so it is only loaded when somebody uses the menu.
+function Update-Tray([switch] $Fresh) {
+    if ($Fresh) { Use-Program; $Shared.view = Get-TuxNapView }
+    $view = $Shared.view
+    if (-not $view) { return }
     $title.Text = $view.title; $reason.Text = $view.short
     $tray.Icon = if ($view.running) { $sun } else { $moon }
     $text = "TuxNap: $($view.title)"
@@ -37,9 +40,12 @@ function Update-Tray {
     $simulate.Checked = $view.mode -ne 'active'
 }
 
-$open.add_Click({ Start-TuxNapCommand 'open' | Out-Null })
-$tray.add_MouseClick({ if ($_.Button -eq 'Left') { Start-TuxNapCommand 'open' | Out-Null } })
+function Use-Program { if (-not (Get-Module TuxNap)) { Import-Module (Join-Path $Source 'TuxNap.psm1') -DisableNameChecking } }
+
+$open.add_Click({ Use-Program; Start-TuxNapCommand 'open' | Out-Null })
+$tray.add_MouseClick({ if ($_.Button -eq 'Left') { Use-Program; Start-TuxNapCommand 'open' | Out-Null } })
 $switch.add_Click({
+    Use-Program
     $wake = (Get-TuxNapView).napping
     if (-not $wake) {
         $answer = [Windows.Forms.MessageBox]::Show('Everything in WSL stops until you wake it. Save your work first. Stop WSL now?', 'TuxNap', 'YesNo', 'Warning', 'Button2')
@@ -49,27 +55,27 @@ $switch.add_Click({
     Update-Tray
 })
 $simulate.add_Click({
+    Use-Program
     $config = Get-TuxNapConfig
     $config.mode = if ($config.mode -eq 'active') { 'simulate' } else { 'active' }
     Save-TuxNapConfig $config
-    Update-Tray
+    Update-Tray -Fresh
 })
-$exit.add_Click({ Stop-Watcher | Out-Null; $exit.Enabled = $false; $exit.Text = 'Stopping ...' })
+$exit.add_Click({ Use-Program; Stop-Watcher | Out-Null; $exit.Enabled = $false; $exit.Text = 'Stopping ...' })
 $menu.add_Opening({ try { Update-Tray } catch { Write-Verbose "$_" } })
 
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 1000
-$script:ticks = 0
 $timer.add_Tick({
     if ($Shared.quit) { $timer.Stop(); $tray.Visible = $false; [Windows.Forms.Application]::ExitThread(); return }
     try {
         if ($script:task -and $script:task.HasExited) {
             $said = $script:task.StandardOutput.ReadToEnd()
             $failed = $script:task.ExitCode -ne 0
-            $script:task.Dispose(); $script:task = $null; $script:ticks = 0
+            $script:task.Dispose(); $script:task = $null; Update-Tray -Fresh
             if ($failed) { Send-TuxNapNotice 'That did not work' (Get-CommandError $said) -LocalOnly }
         }
-        if ($script:ticks++ % 5 -eq 0) { Update-Tray }
+        Update-Tray
     }
     catch { Write-Verbose "$_" }
 })

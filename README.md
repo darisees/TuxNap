@@ -27,7 +27,7 @@ down. A few minutes after you close it, WSL and the same containers are back. Yo
 
 | | Which ones | What you have to do |
 |---|---|---|
-| **Games** | Everything installed through Steam, Epic Games, or Riot Games, and a few popular games with their own launcher, such as Roblox and Genshin Impact | Nothing. For games in another place, choose or add their folder during the installation, or later with `tuxnap add-folder` |
+| **Games** | Everything installed through Steam, Epic Games, or Riot Games, and a few popular games with their own launcher, such as Roblox and Genshin Impact | Nothing. For games in another place, choose their folder in the window |
 | **Heavy apps** | Programs that use a lot of memory, for example video editors, 3D and CAD software, or engineering tools. TuxNap knows 22 of them, such as Blender, Premiere Pro, and MATLAB, and you can add any other program | Choose them. An app never counts before you do |
 
 **2. It checks whether WSL can stop safely**
@@ -56,18 +56,8 @@ You need Windows 11 with WSL 2. You do not need administrator rights.
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-5. The installer shows what it found and asks two things:
-
-   | Question | What to answer |
-   |---|---|
-   | Which ones should make WSL nap? | The numbers of the heavy apps, such as `1,3`. Or `all`, or just Enter for none. It is skipped when none are found |
-   | Turn it on now? | `y` to turn it on, or Enter to only simulate first |
-
-6. Close the terminal, open a new one, and check that it works:
-
-   ```powershell
-   tuxnap status
-   ```
+The TuxNap window opens. Look at **Games** and **Heavy apps**, choose what should make WSL nap, and then switch on
+**Let WSL nap** on the first page. Until you do, TuxNap only simulates and stops nothing.
 
 From now on TuxNap starts by itself when you sign in. The installer downloads nothing, and you can read
 every script before you run it.
@@ -75,13 +65,32 @@ every script before you run it.
 **Update:** do the same with the new version. Your settings stay.
 **Remove:** run `tuxnap uninstall`. If WSL is napping, it is woken up first.
 
+## The window
+
+<p align="center">
+  <img src="docs/images/window-home.png" alt="The first page of the TuxNap window: WSL is running, with the free memory, the memory that WSL uses, and 12 containers" width="49%">
+  <img src="docs/images/window-games.png" alt="The page Games: folders that were found automatically, and folders to choose" width="49%">
+</p>
+
+Open **TuxNap** from the Start menu, or click its icon next to the clock. Windows may hide new icons behind the small
+arrow there. The icon is a sun while WSL runs and a moon while it is off. Right-click it to let WSL nap or wake it
+right away.
+
+**Nap now** stops WSL without a game. It then stays off until you wake it or use WSL again.
+
+TuxNap itself used about 60 MB of memory on the test laptop, and about 90 MB more while the window was open. Closing
+the window ends that part completely.
+
 ## Commands
+
+Everything also works without the window.
 
 Type `tuxnap` to see this list in your terminal.
 
 | Command | What it does |
 |---|---|
 | **Look** | |
+| `tuxnap open` | Opens the window |
 | `tuxnap status` | Is TuxNap on, and is WSL napping? |
 | `tuxnap log` | The last things TuxNap did, with the time |
 | `tuxnap check` | Memory, WSL, and Docker on this computer |
@@ -98,14 +107,16 @@ Type `tuxnap` to see this list in your terminal.
 | **Turn on and off** | |
 | `tuxnap enable` | Really stops and starts WSL |
 | `tuxnap simulate` | Only reports what would happen |
+| `tuxnap nap` | Stops WSL now, without a game |
 | `tuxnap wake` | Wakes WSL now, also while the game is still open |
+| `tuxnap stop` | Ends TuxNap until you sign in again. `tuxnap start` starts it |
 | `tuxnap discord` | Also sends the notifications to a Discord channel. `tuxnap discord off` stops it |
 | `tuxnap uninstall` | Removes TuxNap |
 
 ### Notifications in Discord (optional)
 
-The notifications always appear in Windows. `tuxnap discord` also sends them to a Discord channel, so you can see
-on your phone when WSL naps and when it is back. Part 3 of the guide shows every step:
+The notifications always appear in Windows. The page **Discord** in the window also sends them to a Discord channel, so
+you can see on your phone when WSL naps and when it is back. Part 3 of the guide shows every step:
 [English](docs/testing.md#part-3-discord-notifications-optional) ·
 [Bahasa Indonesia](docs/uji-coba.md#bagian-3-notifikasi-discord-opsional)
 
@@ -164,7 +175,8 @@ This table only lists what was seen on a real Windows, not what should work.
 [![Tests](https://github.com/darisees/TuxNap/actions/workflows/tests.yml/badge.svg)](https://github.com/darisees/TuxNap/actions)
 
 The tests on GitHub Actions use a real WSL and run again on every change to the program. Rarer failures, such
-as a container that does not start again, are tested with a stand-in for WSL.
+as a container that does not start again, are tested with a stand-in for WSL. The window is opened and clicked through
+by a test as well.
 
 ## Want to help?
 

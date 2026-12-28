@@ -87,11 +87,11 @@ try {
     $window.Close()
 
     # The icon. Not shown, because Windows would keep it after this test.
-    $shared = @{ quit = $false }
+    $shared = @{ quit = $false; view = Get-TuxNapView }
     . "$source\Tray.ps1" $source $shared -NoLoop
     Update-Tray
     Check 'the icon shows the nap, within the length Windows allows' ($tray.Text -match 'TuxNap: WSL' -and $tray.Text.Length -le 63 -and $switch.Text -eq 'Wake WSL now')
-    Clear-NapState; Update-Tray
+    Clear-NapState; Update-Tray -Fresh
     Check 'the menu follows the end of the nap' ($switch.Text -eq 'Nap now' -and -not $simulate.Checked)
     $simulate.PerformClick()
     Check 'the menu can switch to simulation' ((Get-TuxNapConfig).mode -eq 'simulate' -and $simulate.Checked)

@@ -634,7 +634,7 @@ function Get-CommandError([string] $Output) {
 function Start-Tray {
     $space = [runspacefactory]::CreateRunspace()
     $space.ApartmentState = 'STA'; $space.ThreadOptions = 'ReuseThread'; $space.Open()
-    $shared = [hashtable]::Synchronized(@{ quit = $false })
+    $shared = [hashtable]::Synchronized(@{ quit = $false; view = Get-TuxNapView })
     $shell = [powershell]::Create(); $shell.Runspace = $space
     [void]$shell.AddScript([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Tray.ps1'))).AddArgument($PSScriptRoot).AddArgument($shared)
     [pscustomobject]@{ shell = $shell; done = $shell.BeginInvoke(); shared = $shared }
@@ -681,7 +681,13 @@ function Start-Watcher {
                 }
             }
             catch { Write-TuxNapLog "Check failed: $_" }
-            if ($stop.WaitOne(1000 * [math]::Max(5, $config.checkSeconds))) { break }
+            # The icon is refreshed more often than the games are checked.
+            $next = (Get-Date).AddSeconds([math]::Max(5, $config.checkSeconds))
+            do {
+                try { if ($tray) { $tray.shared.view = Get-TuxNapView } } catch { Write-Verbose "$_" }
+                $asked = $stop.WaitOne(5000)
+            } until ($asked -or (Get-Date) -ge $next)
+            if ($asked) { break }
         }
         Write-TuxNapLog 'TuxNap stopped'
         if (Get-NapState) { Send-TuxNapNotice 'TuxNap stopped, WSL is still off' 'Open TuxNap or run "tuxnap wake" to wake it.' }
