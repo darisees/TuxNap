@@ -68,7 +68,7 @@ important is running in WSL. The README lists [everything to watch out for](../R
 5. Run the command from step 1 again. You should see the same containers as before.
 
 The waiting time is 5 minutes. You can change it under **Wake up by itself after**: click a number, or type your own
-from 1 to 240 and press **Enter**.
+under **Custom** and press **Enter**. It can be anything from 1 minute to 1 day (1440 minutes).
 
 > **Nap now works differently.** It stops WSL right away, without a game, and WSL does **not** wake up by itself. Click
 > **Wake WSL now** when you want it back.

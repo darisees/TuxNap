@@ -70,8 +70,8 @@ kalau ada proses penting yang sedang berjalan di WSL. Daftar lengkap hal yang pe
 4. Tutup game dan tunggu sekitar 6 menit. Akan muncul notifikasi **WSL sudah nyala lagi**.
 5. Jalankan lagi command di langkah 1. Container yang jalan harusnya sama seperti sebelumnya.
 
-Waktu tunggunya 5 menit, dan bisa kamu ubah di bagian **Nyala lagi otomatis setelah**. Klik salah satu angka, atau ketik
-sendiri dari 1 sampai 240 menit lalu tekan **Enter**.
+Waktu tunggunya 5 menit, dan bisa kamu ubah di bagian **Nyala lagi otomatis setelah**. Klik salah satu angka, atau
+ketik sendiri di kotak **Custom** lalu tekan **Enter**. Bisa dari 1 menit sampai 1 hari (1440 menit).
 
 > **Tombol Matikan WSL sekarang cara kerjanya beda.** WSL langsung dimatikan tanpa menunggu game, dan **tidak** akan nyala lagi
 > sendiri. Klik **Nyalakan WSL sekarang** kalau kamu mau menyalakannya lagi.

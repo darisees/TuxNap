@@ -55,15 +55,15 @@ try {
     Click (Item 'Mode'); Check 'the switch turns TuxNap on' ((Get-TuxNapConfig).mode -eq 'active')
     $pill = (Item 'Minutes').Children | Where-Object { $_.Tag -eq 10 }; Click $pill
     Check 'the waiting time can be changed' ((Get-TuxNapConfig).wakeAfterMinutes -eq 10)
-    foreach ($try in @{ text = '45'; saved = 45 }, @{ text = '0'; saved = 45 }, @{ text = 'abc'; saved = 45 }, @{ text = '241'; saved = 45 }) {
+    foreach ($try in @{ text = '45'; saved = 45 }, @{ text = '0'; saved = 45 }, @{ text = 'abc'; saved = 45 }, @{ text = '1441'; saved = 45 }) {
         (Item 'Custom').Text = $try.text
         (Item 'Custom').RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.UIElement]::LostFocusEvent)))
         Check "typing $($try.text) minutes leaves $($try.saved)" ((Get-TuxNapConfig).wakeAfterMinutes -eq $try.saved -and (Item 'Custom').Text -eq '45')
     }
-    (Item 'Custom').Text = '20'
+    (Item 'Custom').Text = '1440'
     $enter = New-Object Windows.Input.KeyEventArgs ([Windows.Input.Keyboard]::PrimaryDevice), ([Windows.PresentationSource]::FromVisual($window)), 0, 'Return'
     $enter.RoutedEvent = [Windows.UIElement]::KeyDownEvent; (Item 'Custom').RaiseEvent($enter)
-    Check 'Enter saves it too' ((Get-TuxNapConfig).wakeAfterMinutes -eq 20)
+    Check 'Enter saves it too' ((Get-TuxNapConfig).wakeAfterMinutes -eq 1440)
     Check 'no other choice is marked then' (-not @((Item 'Minutes').Children | Where-Object IsChecked))
     Picture 'home-custom'
     Click ((Item 'Minutes').Children | Where-Object { $_.Tag -eq 10 })
@@ -95,7 +95,7 @@ try {
     # Indonesian. A text that is not in id.json would stay English.
     Click (Item 'LangID')
     Check 'the language is saved' ((Get-TuxNapConfig).language -eq 'id')
-    $same = 'TuxNap', 'Discord', '...', 'EN', 'ID', 'English', 'Bahasa Indonesia', "TuxNap $(Get-TuxNapVersion)", [string][char]0xE8BB, [string][char]0xE921
+    $same = 'TuxNap', 'Custom', 'Discord', '...', 'EN', 'ID', 'English', 'Bahasa Indonesia', "TuxNap $(Get-TuxNapVersion)", [string][char]0xE8BB, [string][char]0xE921
     $english = @(& (Get-Module Window) { $script:labels } | Where-Object { $same -notcontains $_.text -and (Get-TuxNapText $_.text 'id') -ceq $_.text } | ForEach-Object text)
     Check "every label has a translation$(if ($english) { ": $($english -join ' | ')" })" (-not $english)
     foreach ($page in 'Home', 'Games', 'Apps', 'Discord', 'History') { (Item "Nav$page").IsChecked = $true; Picture "id-$($page.ToLower())" }

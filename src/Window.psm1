@@ -194,10 +194,10 @@ function Show-Page([string] $Name) {
 function Set-CustomMinutes {
     $text = $ui.Custom.Text.Trim(); $minutes = 0
     if (-not $text -or $text -eq "$((Get-TuxNapConfig).wakeAfterMinutes)") { return }
-    if ([int]::TryParse($text, [ref] $minutes) -and $minutes -ge 1 -and $minutes -le 240) {
+    if ([int]::TryParse($text, [ref] $minutes) -and $minutes -ge 1 -and $minutes -le 1440) {
         Set-Setting 'wakeAfterMinutes' $minutes; Show-Message "Saved. WSL wakes up $minutes minutes after you close the game or app."
     }
-    else { Show-Message 'Type a whole number of minutes, from 1 to 240.'; $ui.Minutes.Tag = $null }
+    else { Show-Message 'Type a whole number of minutes, from 1 to 1440 (1 day).'; $ui.Minutes.Tag = $null }
     Update-Home
 }
 

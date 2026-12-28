@@ -83,7 +83,7 @@ There are two ways to let WSL nap, and they end differently:
 
 | | WSL stops | WSL wakes up |
 |---|---|---|
-| **By itself** | When a game or a chosen app opens | By itself, 5 minutes after you close it. Choose another time under **Wake up by itself after**, from 1 to 240 minutes |
+| **By itself** | When a game or a chosen app opens | By itself, 5 minutes after you close it. Choose another time under **Wake up by itself after**, from 1 minute to 1 day (1440 minutes) |
 | **Nap now** | When you click it | Only when you click **Wake WSL now**, or use WSL again |
 
 TuxNap itself used between 35 and 85 MB of memory on the test laptop, and up to 95 MB more while the window was open.
