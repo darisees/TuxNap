@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 44" width="172" height="44" role="img" aria-label="Want to help?">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0"/><stop offset="1" stop-color="#ffbd5c"/></linearGradient>
+    <linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2b80"/><stop offset="1" stop-color="#231a57"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="170" height="42" rx="21" fill="url(#n)" stroke="#7c60c4" stroke-width="1.5"/>
+  <g transform="translate(20 13)" fill="none" stroke="#ffc163" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 16C4 12.5 1.5 9.8 1.5 6.300C1.5 3.900 3.300 2.2 5.4 2.2C6.900 2.2 8.2 3 9 4.300C9.8 3 11.100 2.2 12.600 2.2C14.700 2.2 16.5 3.900 16.5 6.300C16.5 9.8 14 12.5 9 16z"/></g>
+  <text x="99" y="27.5" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="600" fill="#f3edff">Want to help?</text>
+</svg>

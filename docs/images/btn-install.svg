@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 122 44" width="122" height="44" role="img" aria-label="Install">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0"/><stop offset="1" stop-color="#ffbd5c"/></linearGradient>
+    <linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2b80"/><stop offset="1" stop-color="#231a57"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="120" height="42" rx="21" fill="url(#g)" stroke="#ffe3a3" stroke-width="1.5"/>
+  <g transform="translate(20 13)" fill="none" stroke="#2a1f66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1v10M4.5 7L9 11.5L13.5 7M2 16h14"/></g>
+  <text x="74" y="27.5" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="600" fill="#2a1f66">Install</text>
+</svg>

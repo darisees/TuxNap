@@ -45,7 +45,7 @@ Lewati bagian ini kalau ada hal penting yang berjalan di WSL. Baca dulu
 ## Kirim hasilnya
 
 Pakai [formulir uji coba](https://github.com/darisees/TuxNap/issues/new?template=test-result.yml), atau
-kirim [email](mailto:dar.haidaryahya@gmail.com?subject=Uji%20coba%20TuxNap) dengan isi yang sama:
+kirim email ke [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=Uji%20coba%20TuxNap) dengan isi yang sama:
 
 - hasil `tuxnap log`
 - nama game dan dari mana dipasang (Steam, Epic, Riot, atau lainnya)

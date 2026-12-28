@@ -44,7 +44,7 @@ Skip this part if something important runs in WSL. Read
 ## Send the result
 
 Use the [test form](https://github.com/darisees/TuxNap/issues/new?template=test-result.yml), or send an
-[email](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test) with the same information:
+email to [dar.haidaryahya@gmail.com](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test) with the same information:
 
 - the output of `tuxnap log`
 - the names of the games, and where they come from (Steam, Epic, Riot, or another place)
