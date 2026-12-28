@@ -17,13 +17,17 @@ down. A few minutes after you close it, WSL and the same containers are back. Yo
 > **This is a beta.** It was tested on one laptop so far. If you keep important work in WSL, start with
 > simulation mode: TuxNap then only tells what it would do, and stops nothing.
 
+<p align="center">
+  <img src="docs/images/demo.svg" alt="A game opens, WSL naps, and free memory goes up. After the game closes, WSL wakes up again" width="100%">
+</p>
+
 ## What it does
 
 **1. It notices when you need the memory**
 
 | | Which ones | What you have to do |
 |---|---|---|
-| **Games** | Everything installed through Steam, Epic Games, or Riot Games, and a few popular games with their own launcher, such as Roblox and Genshin Impact | Nothing. For games in another place, add their folder once |
+| **Games** | Everything installed through Steam, Epic Games, or Riot Games, and a few popular games with their own launcher, such as Roblox and Genshin Impact | Nothing. For games in another place, choose or add their folder during the installation, or later with `tuxnap add-folder` |
 | **Heavy apps** | Programs that use a lot of memory, for example video editors, 3D and CAD software, or engineering tools. TuxNap knows 22 of them, such as Blender, Premiere Pro, and MATLAB, and you can add any other program | Choose them. An app never counts before you do |
 
 **2. It checks whether WSL can stop safely**
@@ -87,7 +91,8 @@ Type `tuxnap` to see this list in your terminal.
 | `tuxnap scan` | Finds installed heavy apps and lets you choose |
 | `tuxnap add` | Lets you choose from the programs that are open now |
 | `tuxnap add blender.exe` | Adds a program by its file name |
-| `tuxnap add-folder D:\Games` | Every program in this folder counts as a game |
+| `tuxnap add-folder` | Shows where TuxNap looks for games, suggests folders such as `Games` on every drive, and lets you add your own |
+| `tuxnap add-folder "PATH"` | Adds one folder directly. Replace `PATH` with the place where **your** games are |
 | `tuxnap ignore tool.exe` | Never reacts to this program, even in a game folder |
 | `tuxnap remove NAME` | Undoes `add`, `add-folder`, or `ignore` |
 | **Turn on and off** | |
@@ -118,6 +123,9 @@ shutting WSL down returned on top of it, with 11 idle containers and a WSL limit
 
 The numbers were taken after 12 minutes of idling, or 38 minutes for `gradual`. Expect **about 2 GB** on
 a similar computer. This is one laptop, and frame rates were not measured.
+
+Right after WSL wakes up, it takes more than before, because all containers start at the same time. In the
+measurement at the top of this page it went up to its limit of 4 GB. A limit in `.wslconfig` keeps this in check.
 
 ## Before you turn it on
 

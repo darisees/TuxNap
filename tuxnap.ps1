@@ -21,7 +21,7 @@ Choose what TuxNap reacts to
   tuxnap scan               find installed heavy apps and choose from them
   tuxnap add                choose from the programs that are open now
   tuxnap add blender.exe    or give the file name yourself
-  tuxnap add-folder PATH    every program in this folder counts as a game
+  tuxnap add-folder         find or add the folders where your games are
   tuxnap ignore tool.exe    never react to this program
   tuxnap remove NAME        undo add, add-folder, or ignore
 
@@ -52,6 +52,13 @@ function Read-Choice([object[]] $Items, [string] $Question, [switch] $All) {
     for ($i = 0; $i -lt $Items.Count; $i++) { Write-Host ('  {0,2}. {1}' -f ($i + 1), $Items[$i].label) }
     $hint = if ($All) { 'numbers separated by commas, "all" for all of them, Enter for none' } else { 'numbers separated by commas, Enter for none' }
     foreach ($number in @(ConvertFrom-Choice (Read-Host "$Question ($hint)") $Items.Count -All:$All)) { $Items[$number - 1] }
+}
+
+function Add-GameFolder($Config, [string] $Path) {
+    $folder = (Resolve-Path -LiteralPath $Path).ProviderPath.TrimEnd('\')
+    $Config.gameFolders = @(@($Config.gameFolders) + $folder | Where-Object { $_ } | Sort-Object -Unique)
+    Save-TuxNapConfig $Config
+    Write-Host "Added folder $folder"
 }
 
 function Add-App($Config, [string] $Name, [string[]] $Processes) {
@@ -101,15 +108,28 @@ switch ($Command.ToLowerInvariant()) {
         foreach ($choice in @(Read-Choice $items 'Which ones should make WSL nap?')) { Add-App $config $choice.name @("$($choice.name).exe") }
     }
     'add-folder' {
-        if (-not $value -or -not (Test-Path -LiteralPath $value -PathType Container)) { throw "Folder not found: $value" }
-        $folder = (Resolve-Path -LiteralPath $value).Path.TrimEnd('\')
-        # These hold far more than games, so almost every program would count as one.
-        $broad = $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA
-        if ($folder -match '^[A-Za-z]:$' -or $broad -contains $folder -or "$folder\".StartsWith("$env:SystemRoot\", 'OrdinalIgnoreCase')) { throw "Choose a folder that only holds games, not $folder" }
         $config = Get-TuxNapConfig
-        $config.gameFolders = @(@($config.gameFolders) + $folder | Sort-Object -Unique)
-        Save-TuxNapConfig $config
-        Write-Host "Added folder $folder."
+        if ($value) {
+            $problem = Get-FolderProblem $value
+            if ($problem) { throw $problem }
+            Add-GameFolder $config $value
+            break
+        }
+        Write-Host 'Every program in these folders counts as a game already:'
+        $folders = @(Get-GameFolder $config)
+        if ($folders) { $folders | ForEach-Object { Write-Host "  $_" } } else { Write-Host '  none yet' }
+        $found = @(Find-GameFolder $config)
+        if ($found) {
+            Write-Host 'These folders may hold games too:'
+            $items = @($found | ForEach-Object { [pscustomobject]@{ label = $_ } })
+            foreach ($choice in @(Read-Choice $items 'Which ones should count?' -All)) { Add-GameFolder $config $choice.label }
+        }
+        while ($true) {
+            $answer = "$(Read-Host 'Games in another folder? Paste its path, or press Enter to go on')".Trim().Trim('"')
+            if (-not $answer) { break }
+            $problem = Get-FolderProblem $answer
+            if ($problem) { Write-Host $problem -ForegroundColor Yellow } else { Add-GameFolder $config $answer }
+        }
     }
     'ignore' {
         if (-not $value) { throw 'Give the file name of a program, such as tool.exe. "tuxnap log" shows what TuxNap reacted to.' }

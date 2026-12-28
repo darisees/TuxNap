@@ -29,10 +29,18 @@ Di mode ini TuxNap hanya mencatat apa yang akan dilakukan. Tidak ada yang dimati
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-5. Kalau muncul daftar aplikasi, tekan **Enter** saja untuk melewatinya.
-6. Kalau muncul pertanyaan "Turn it on now?", ketik **N** lalu tekan **Enter**.
-7. Buka satu game, tunggu 1 menit, lalu tutup. Kalau mau, ulangi dengan game lain.
-8. Buka terminal **baru**, lalu jalankan:
+5. TuxNap menampilkan folder game yang ditemukan. Game dari Steam, Epic Games, dan Riot Games terdeteksi otomatis.
+   Kalau game kamu ada di tempat lain, pilih nomor folder yang disarankan, atau paste lokasi foldernya sendiri. Tekan
+   **Enter** untuk lanjut.
+6. Kalau muncul daftar aplikasi berat, tekan **Enter** saja untuk melewatinya.
+7. Kalau muncul pertanyaan "Turn it on now?", ketik **N** lalu tekan **Enter**.
+
+   ![Proses install dari awal sampai selesai. Pilih folder dengan nomornya, Enter untuk melewati daftar aplikasi, dan N untuk memilih mode simulasi](images/guide-install.png)
+
+   *Folder dan aplikasi di komputermu pasti berbeda. Kalau TuxNap tidak menemukan apa-apa, daftarnya tidak muncul.*
+
+8. Buka satu game, tunggu 1 menit, lalu tutup. Kalau mau, ulangi dengan game lain.
+9. Buka terminal **baru**, lalu jalankan:
 
    ```powershell
    tuxnap log
@@ -45,7 +53,8 @@ Kalau game kamu terdeteksi, akan ada baris seperti ini:
 ```
 
 Yang muncul biasanya nama file gamenya, bukan judul lengkapnya. Contohnya, Counter-Strike 2 tercatat sebagai `cs2`.
-Kalau game kamu tidak muncul, tetap laporkan ya, karena itu juga informasi yang penting.
+Kalau game kamu tidak muncul, mungkin foldernya belum terdaftar. Jalankan `tuxnap add-folder`, lalu coba lagi. Tetap
+laporkan ya, karena itu juga informasi yang penting.
 
 Kalau antivirus kamu menampilkan peringatan, berhenti dulu dan ambil screenshot-nya. Jangan matikan antivirus.
 
@@ -71,6 +80,10 @@ kalau ada proses penting yang sedang berjalan di WSL. Daftar lengkap hal yang pe
    Kalau gamenya full screen, tekan **Win + N** untuk melihat notifikasinya.
 4. Tutup game dan tunggu sekitar 6 menit. Akan muncul notifikasi **WSL is awake**, artinya WSL sudah nyala lagi.
 5. Jalankan lagi command di langkah 1. Container yang jalan harusnya sama seperti sebelumnya.
+
+Riwayatnya bisa kamu lihat dengan `tuxnap log`. Ini contoh asli saat main Honkai: Star Rail:
+
+![Log yang menunjukkan kapan WSL dimatikan dan kapan nyala lagi](images/guide-log.png)
 
 Kalau setelah tes kamu mau kembali ke mode simulasi, jalankan `tuxnap simulate`. Kalau WSL tidak nyala lagi,
 jalankan `tuxnap wake`.
@@ -101,6 +114,8 @@ Fitur ini butuh TuxNap versi 0.2.0-beta atau lebih baru. Cek versinya dengan `tu
    **Copy Webhook URL**.
 6. Kembali ke terminal, klik kanan satu kali untuk paste, lalu tekan **Enter**. URL-nya memang sengaja tidak
    ditampilkan.
+
+   ![Terminal menunggu URL webhook, lalu memberi tahu bahwa pesan tes sudah masuk ke channel](images/guide-discord.png)
 
 Kalau berhasil, pesan **TuxNap is connected** langsung muncul di channel kamu. Setelah itu, pesan baru hanya dikirim
 saat ada kejadian:

@@ -252,6 +252,15 @@ Test 'a report has the log, but not the user name or the Discord address' {
     Equal '%USERPROFILE%\x <user> also' (Hide-UserName 'C:\Users\al\x al also' 'C:\Users\al' 'al')
 }
 
+Test 'folders with games are suggested on every drive, but not the known ones' {
+    $root = Join-Path $env:TUXNAP_HOME 'drives'
+    foreach ($d in 'one\Games', 'one\Windows', 'one\GameDev', 'two\XboxGames', 'two\My Games', 'two\Work') { New-Item -ItemType Directory (Join-Path $root $d) -Force | Out-Null }
+    $c = Get-TuxNapConfig; $roots = "$root\one", "$root\two", "$root\gone"
+    Equal 'Games,My Games,XboxGames' (@(Find-GameFolder $c $roots | Split-Path -Leaf | Sort-Object) -join ',')
+    $c.gameFolders = @("$root\one\Games"); Equal 'My Games,XboxGames' (@(Find-GameFolder $c $roots | Split-Path -Leaf | Sort-Object) -join ',')
+    Equal '' (Get-FolderProblem "$root\one\Games"); Equal 'True' ((Get-FolderProblem 'C:\') -match 'only holds games' -and (Get-FolderProblem "$root\none") -match 'not found' -and (Get-FolderProblem '') -match 'not found')
+}
+
 Test 'a computer without WSL never calls wsl.exe' {
     $global:Fake.installed = $false
     Step-Watcher (New-Watcher) $game (Active) $t; Equal 0 $global:Fake.calls.Count

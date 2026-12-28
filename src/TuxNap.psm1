@@ -3,7 +3,7 @@
 # program's memory, and it never needs administrator rights.
 
 $env:WSL_UTF8 = 1
-$script:Version = '0.2.0-beta'
+$script:Version = '0.3.0-beta'
 
 # A failed question to Windows must never look like the answer "nothing is running".
 $ErrorActionPreference = 'Stop'
@@ -166,6 +166,27 @@ function Get-GameFolder($Config) {
     })
     $all | Where-Object { $_ -and (Test-Path -LiteralPath $_) } |
         ForEach-Object { $_.TrimEnd('\') + '\' } | Sort-Object -Unique
+}
+
+# Says why a folder should not count as a game folder, or nothing when it is fine.
+function Get-FolderProblem([string] $Path) {
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Container)) { return "Folder not found: $Path" }
+    $folder = (Resolve-Path -LiteralPath $Path).ProviderPath.TrimEnd('\')
+    # These hold far more than games, so almost every program would count as one.
+    $broad = $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA
+    if ($folder -match '^[A-Za-z]:$' -or $broad -contains $folder -or "$folder\".StartsWith("$env:SystemRoot\", 'OrdinalIgnoreCase')) { "Choose a folder that only holds games, not $folder" }
+}
+
+function Get-FixedDrive { [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object { $_.RootDirectory.FullName } }
+
+# Folders that people and other stores (Xbox, EA, GOG, Ubisoft) often use for games. They are only suggested, never added by themselves.
+function Find-GameFolder($Config, [string[]] $Roots = (@(Get-FixedDrive) + $env:ProgramFiles + ${env:ProgramFiles(x86)} + "${env:ProgramFiles(x86)}\GOG Galaxy" + "${env:ProgramFiles(x86)}\Ubisoft\Ubisoft Game Launcher")) {
+    $known = @(Get-GameFolder $Config)
+    foreach ($root in $Roots) {
+        Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^((my|pc|ea|gog|xbox)[ _-]?)?games?$' -and $known -notcontains "$($_.FullName)\" } |
+            ForEach-Object FullName
+    }
 }
 
 function Get-GameFileName([string[]] $Folders) {
