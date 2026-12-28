@@ -64,4 +64,7 @@ if ($new) {
 
 Register-TuxNapTask $program
 Write-Host ''
-Write-Host "TuxNap is running in $((Get-TuxNapConfig).mode) mode. Open a new terminal and type: tuxnap"
+Write-Host "Done. TuxNap is watching for games in $((Get-TuxNapConfig).mode) mode, and starts by itself when you sign in."
+Write-Host 'Close this window, open a new terminal, and type one of these:'
+Write-Host '  tuxnap status   shows whether it works'
+Write-Host '  tuxnap          shows every command'

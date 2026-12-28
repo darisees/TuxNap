@@ -1,59 +1,103 @@
-# TuxNap
+<p align="center">
+  <img src="docs/images/tuxnap.svg" alt="TuxNap: your WSL naps while you game, and wakes up when you're done" width="820">
+</p>
 
-*Your WSL naps while you game, and wakes up when you're done.*
+<p align="center">
+  <a href="https://github.com/darisees/TuxNap/actions/workflows/tests.yml"><img src="https://github.com/darisees/TuxNap/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+</p>
 
-> **Beta.** Tested on one laptop so far. Start with the simulation if you keep important work in WSL.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#before-you-turn-it-on">Before you turn it on</a> ·
+  <a href="#want-to-help">Want to help?</a>
+</p>
 
-WSL and Docker keep a part of your memory for as long as they run. TuxNap notices when a game or a
-heavy app starts, stops your containers cleanly, and shuts WSL down. A few minutes after you close
-the game, WSL and the same containers are back.
+WSL and Docker keep a part of your memory for as long as they run, also while you play. TuxNap notices
+when a game or a heavy app opens, stops your Docker containers cleanly, and shuts WSL down. A few
+minutes after you close the game, WSL and the same containers are back. You do not have to do anything.
+
+> [!NOTE]
+> **This is a beta.** It was tested on one laptop so far. If you keep important work in WSL, start with
+> simulation mode: TuxNap then only tells what it would do, and stops nothing.
 
 ## What it does
 
-1. Finds games from Steam, Epic Games, and Riot Games, plus a few known games in other places and
-   any folder you add.
-2. Finds installed heavy apps, such as Fusion, Blender, or MATLAB. They only count after you choose them.
-3. Leaves WSL on when a terminal or another program is still connected to it.
-4. Stops the running Docker containers, then WSL. If they do not stop, or if Docker would delete one
-   because it was started with `--rm`, WSL stays on.
-5. Five minutes after the last game or heavy app is closed, starts WSL and the containers that were
-   running before. If WSL was already off, it stays off.
+**1. It notices when you need the memory**
 
-A Windows notification tells you when WSL naps, wakes up, or stays on and why. In **simulation** mode,
-TuxNap only tells what it would do and stops nothing.
+| | Which ones | What you have to do |
+|---|---|---|
+| **Games** | Everything installed through Steam, Epic Games, or Riot Games, and a few popular games with their own launcher, such as Roblox and Genshin Impact | Nothing. For games in another place, add their folder once |
+| **Heavy apps** | Programs that use a lot of memory, for example video editors, 3D and CAD software, or engineering tools. TuxNap knows 22 of them, such as Blender, Premiere Pro, and MATLAB, and you can add any other program | Choose them. An app never counts before you do |
+
+**2. It checks whether WSL can stop safely**
+
+WSL stays on, and a notification tells you why, when:
+
+- a terminal, VS Code, or another program is still connected to WSL
+- a container would be deleted by stopping it (`docker run --rm`)
+- Docker does not answer, or a container does not stop
+
+**3. It puts WSL to sleep, and wakes it up again**
+
+First the containers stop, then WSL. Five minutes after you close the last game or heavy app, WSL starts
+again with exactly the containers that were running before. If WSL was already off, it stays off.
 
 ## Install
 
-Needs Windows 11 and WSL 2. Administrator rights are not needed.
+You need Windows 11 with WSL 2. You do not need administrator rights.
 
-1. Download `TuxNap.zip` from [Releases](https://github.com/darisees/TuxNap/releases) and unpack it.
-2. Open the folder, right-click an empty spot, and choose **Open in Terminal**.
-3. Run:
+1. Go to [Releases](https://github.com/darisees/TuxNap/releases) and download **TuxNap.zip**.
+2. Right-click the file, choose **Extract All**, and open the new folder. You see `install.ps1` in it.
+3. Right-click an empty spot in that folder and choose **Open in Terminal**.
+4. Paste this and press Enter:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-The installer shows what it found on your computer, lets you choose heavy apps, and asks whether to
-turn TuxNap on or only simulate. It downloads nothing, and you can read every script before you run
-it. TuxNap then starts by itself when you sign in. To update, run the installer of the new version.
+5. The installer shows what it found and asks two things:
 
-To remove everything, including the settings, run `tuxnap uninstall`.
+   | Question | What to answer |
+   |---|---|
+   | Which ones should make WSL nap? | The numbers of the heavy apps, such as `1,3`. Or `all`, or just Enter for none. It is skipped when none are found |
+   | Turn it on now? | `y` to turn it on, or Enter to only simulate first |
+
+6. Close the terminal, open a new one, and check that it works:
+
+   ```powershell
+   tuxnap status
+   ```
+
+From now on TuxNap starts by itself when you sign in. The installer downloads nothing, and you can read
+every script before you run it.
+
+**Update:** do the same with the new version. Your settings stay.
+**Remove:** run `tuxnap uninstall`. If WSL is napping, it is woken up first.
 
 ## Commands
 
+Type `tuxnap` to see this list in your terminal.
+
 | Command | What it does |
 |---|---|
-| `check` | Shows memory, WSL, and Docker on this computer |
-| `scan` | Finds installed heavy apps and lets you choose |
-| `add` | Lets you choose from the programs that are open now |
-| `add-folder PATH` | Treats every program in a folder as a game |
-| `ignore NAME` | Never reacts to a program, such as a tool that Steam installed |
-| `remove NAME`, `list` | Changes and shows what TuxNap reacts to |
-| `simulate`, `enable` | Only report, or really stop and start WSL |
-| `status`, `wake` | Shows the current state, or wakes WSL now |
-| `log` | Shows the last things TuxNap did |
-| `uninstall` | Removes TuxNap |
+| **Look** | |
+| `tuxnap status` | Is TuxNap on, and is WSL napping? |
+| `tuxnap log` | The last things TuxNap did, with the time |
+| `tuxnap check` | Memory, WSL, and Docker on this computer |
+| `tuxnap list` | Every game folder and app TuxNap reacts to |
+| **Choose** | |
+| `tuxnap scan` | Finds installed heavy apps and lets you choose |
+| `tuxnap add` | Lets you choose from the programs that are open now |
+| `tuxnap add blender.exe` | Adds a program by its file name |
+| `tuxnap add-folder D:\Games` | Every program in this folder counts as a game |
+| `tuxnap ignore tool.exe` | Never reacts to this program, even in a game folder |
+| `tuxnap remove NAME` | Undoes `add`, `add-folder`, or `ignore` |
+| **Turn on and off** | |
+| `tuxnap enable` | Really stops and starts WSL |
+| `tuxnap simulate` | Only reports what would happen |
+| `tuxnap wake` | Wakes WSL now, also while the game is still open |
+| `tuxnap uninstall` | Removes TuxNap |
 
 ## How much memory comes back
 
@@ -70,36 +114,50 @@ shutting WSL down returned on top of it, with 11 idle containers and a WSL limit
 The numbers were taken after 12 minutes of idling, or 38 minutes for `gradual`. Expect **about 2 GB** on
 a similar computer. This is one laptop, and frame rates were not measured.
 
-## Known limitations
+## Before you turn it on
 
-- Work that runs in WSL without an open terminal is not noticed and is stopped. Examples are a
-  background job, a Linux app with its own window, and Podman or Kubernetes containers. Save your
-  work, or use `simulate` first.
-- Shutting WSL down stops every distro, not only the one with Docker.
-- Docker Desktop is not supported yet. When it is running, TuxNap stops nothing.
-- By default, WSL turns itself off when nothing uses it. TuxNap does not change that.
-- TuxNap reads the list of running programs and nothing else. It does not touch game memory. How an
-  anti-cheat or antivirus reacts is still outside its control.
+TuxNap shuts down **all of WSL**, not only Docker. These are the situations to know about:
+
+| Situation | What happens | What you can do |
+|---|---|---|
+| A terminal or VS Code is connected to WSL | WSL stays on | Nothing, this is safe |
+| A job runs in WSL **without** an open terminal, such as a download, a training run, or `tmux` | TuxNap does not see it, and **it is stopped** | Keep a terminal open, or use `tuxnap simulate` |
+| A Linux app with its own window is open | It may not be seen, and **may be closed** | Save your work first |
+| Podman, Kubernetes, or a database outside Docker runs in WSL | It is stopped together with WSL, not one by one | Use `tuxnap simulate` if that is a problem for you |
+| Your containers serve other people or devices | They are **offline** while you play | Use `tuxnap simulate`, or do not install it there |
+| You use Docker Desktop | Not supported yet. TuxNap stops nothing | |
+| WSL turns itself off after a while | That is how WSL works by default. TuxNap does not change it | |
+
+TuxNap only reads the list of running programs. It never touches a game or its memory. How an anti-cheat
+or an antivirus reacts is still outside its control, so please report it if one complains.
 
 ## Tested so far
 
-On one laptop with Windows 11, Ubuntu, and 12 containers, unless noted.
+This table only lists what was seen on a real Windows, not what should work.
 
-| | |
-|---|---|
-| Install, then nap and wake with a real game | Magic Chess: Go Go |
-| Open WSL session keeps WSL on | in simulation |
-| Install, update, and uninstall | clean Windows on GitHub Actions |
-| VS Code, Epic Games, other anti-cheats | not yet |
-| Distros other than Ubuntu | not yet |
+| What | Where | Result |
+|---|---|---|
+| Install, open a game, WSL naps, close it, everything is back | Laptop with Windows 11, Ubuntu, and 12 containers. Game: Magic Chess: Go Go | Works. Asleep after 15 seconds, awake in 7 seconds |
+| An open WSL session keeps WSL on | Same laptop, in simulation mode | Works |
+| Install, update, and uninstall | A clean Windows on GitHub Actions | Works. Nothing is left behind |
+| Steam, Epic Games, and Riot Games titles | | Not yet |
+| VS Code connected to WSL | | Not yet |
+| Distros other than Ubuntu | | Not yet |
 
-Want to help? The [test guide](docs/uji-coba.md) (in Indonesian) takes about 10 minutes and needs no WSL.
+Failures, such as a container that does not stop or start, are covered by automatic tests with a stand-in
+for WSL. They run on every change.
 
-## Alternatives
+## Want to help?
 
-- [wsl-game-mode](https://github.com/lip0041/wsl-game-mode) has a tray icon and a settings window,
-  and asks before it shuts WSL down.
+The most useful thing is a test with **your** games on **your** computer. It takes about 10 minutes, stops
+nothing, and you do not even need WSL.
 
-## License
+- Test guide: [English](docs/testing.md) · [Bahasa Indonesia](docs/uji-coba.md)
+- Send the result with the [test form](https://github.com/darisees/TuxNap/issues/new?template=test-result.yml),
+  in English or Indonesian. No GitHub account? Send it by [email](mailto:dar.haidaryahya@gmail.com?subject=TuxNap%20test).
+- Something went wrong? [Report a bug](https://github.com/darisees/TuxNap/issues/new?template=bug.yml).
+- Want to change the code? Please open an issue first, so nobody works on the same thing twice. Then run
+  `.\tests\run-tests.ps1` before you send a pull request. The tests never stop your real WSL.
 
-[MIT](LICENSE)
+Looking for a tray icon and a settings window? [wsl-game-mode](https://github.com/lip0041/wsl-game-mode)
+solves the same problem in a different way, and asks before it shuts WSL down.
